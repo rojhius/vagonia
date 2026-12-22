@@ -6,12 +6,14 @@
 <title>Vagonia · Trenes de España en directo</title>
 <meta name="description" content="Todos los trenes de Renfe moviéndose en directo sobre el mapa: Cercanías, larga y media distancia, retrasos y avisos de servicio.">
 <meta name="theme-color" content="#0a0c12">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c12'/%3E%3Cpath d='M18 14l14 36 14-36' fill='none' stroke='%23ff6a3d' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:image" content="/assets/logo-dark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a0c12;--glass:rgba(13,16,25,.84);--line:rgba(255,255,255,.08);--ink:#eef1f7;--mute:#8d95a9;--acc:#ff6a3d;--ok:#3ddc97;--warn:#ffb020;--bad:#ff4d5e;--cer:#5cc8ff;--ld:#c4cad8;--r:18px}
+:root{color-scheme:dark;--bg:#0a0c12;--glass:rgba(13,16,25,.84);--line:rgba(255,255,255,.08);--ink:#eef1f7;--mute:#8d95a9;--acc:#22b4e6;--ok:#3ddc97;--warn:#ffb020;--bad:#ff4d5e;--cer:#a3b8ff;--ld:#c4cad8;--r:18px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -39,84 +41,92 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 <div id="map" aria-label="Mapa de trenes en directo"></div>
 
 <style>
-#panel{position:fixed;z-index:3;top:16px;left:16px;bottom:16px;width:372px;display:flex;flex-direction:column;overflow:hidden}
-#panel .in{overflow-y:auto;padding:22px 22px 14px;scrollbar-width:thin}
-.brand{display:flex;align-items:center;gap:14px}
-.mark{width:46px;height:46px;border-radius:14px;background:var(--acc);display:grid;place-items:center;flex:none;box-shadow:0 8px 26px rgba(255,106,61,.35)}
-.brand h1{margin:0;font-size:40px;line-height:1;letter-spacing:-.02em}
-.brand p{margin:3px 0 0;color:var(--mute);font-size:14px}
-.live{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:13px;color:var(--mute)}
-.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:ping 2s infinite}
+#top{position:fixed;z-index:5;top:12px;left:12px;right:12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#panel{pointer-events:auto;display:flex;align-items:center;gap:16px;padding:8px 10px 8px 16px;border-radius:20px}
+.logo{flex:none;display:flex;align-items:center;gap:14px}
+.logo img{height:46px;width:auto;display:block}
+.live{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.live i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:ping 2s infinite}
 .live.off i{background:var(--warn);animation:none}
 @keyframes ping{70%{box-shadow:0 0 0 9px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
-#banner{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.25);color:#ffd28a;font-size:13px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 0}
-.stat{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
-.stat .num{display:block;font-size:30px;font-weight:700;line-height:1.1}
-.stat small{color:var(--mute);font-size:12.5px}
-.stat.hero{grid-column:1/-1;display:flex;align-items:baseline;gap:12px}
-.stat.hero .num{font-size:52px;letter-spacing:-.03em}
-.sub{margin:10px 2px 0;color:var(--mute);font-size:13px}
-.fast{display:flex;align-items:center;gap:14px;width:100%;margin:10px 0 0;padding:14px;border-radius:14px;border:1px solid rgba(255,106,61,.3);background:linear-gradient(120deg,rgba(255,106,61,.16),rgba(255,106,61,.03));text-align:left}
+.stats{flex:1;display:flex;justify-content:center;align-items:stretch}
+.stat{display:flex;flex-direction:column;justify-content:center;padding:2px 16px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat .num{font-size:24px;font-weight:700;line-height:1.05;white-space:nowrap}
+.stat small{color:var(--mute);font-size:11.5px;white-space:nowrap}
+.tools{flex:none;display:flex;align-items:center;gap:8px}
+.search{position:relative;width:240px}
+.search input{width:100%;padding:10px 12px 10px 36px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:15px;outline:none;min-height:42px}
+.search input:focus{border-color:rgba(34,180,230,.6)}
+.search svg{position:absolute;left:12px;top:50%;translate:0 -50%;opacity:.5}
+.tbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:12px;padding:0 14px;min-height:42px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.tbtn b{padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600}
+.tbtn b:empty{display:none}
+.tbtn[aria-expanded=true]{border-color:var(--acc);background:rgba(34,180,230,.12)}
+#sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#sub>*{pointer-events:auto}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:13px;font-weight:500;white-space:nowrap}
+.seg{display:flex;padding:3px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line)}
+.seg button{border:0;background:none;padding:0 14px;border-radius:999px;font-size:13px;color:var(--mute);min-height:32px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.12);color:var(--ink);font-weight:600}
+.tog{cursor:pointer;color:var(--mute)}
+.tog input{appearance:none;width:34px;height:20px;border-radius:10px;background:rgba(255,255,255,.14);position:relative;margin:0;cursor:pointer;transition:.2s;flex:none}
+.tog input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s}
+.tog input:checked{background:var(--acc)}.tog input:checked::after{left:17px}
+.fast{border-color:rgba(34,180,230,.4);background:linear-gradient(120deg,rgba(34,180,230,.22),rgba(13,16,25,.84))}
 .fast[hidden]{display:none}
-.fast .num{font-size:30px;font-weight:700;color:#ffb59c;line-height:1}.fast small{display:block;color:var(--mute);font-size:12px}.fast b{font-weight:600;font-size:14px}
+.fast .num{font-size:16px;font-weight:700;color:#8fdcf7}.fast small{color:var(--mute)}
+#places{display:contents}
+#places button:hover{border-color:rgba(34,180,230,.5)}
+.sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.note{color:#c9cfdb}.note[hidden],#banner[hidden]{display:none}
+#banner{border-color:rgba(255,176,32,.3);color:#ffd28a;white-space:normal;padding:8px 14px}
+#key{position:fixed;z-index:2;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 14px;border-radius:999px;font-size:12px;color:var(--mute)}
+#key span{display:flex;align-items:center;gap:6px}#key i{width:9px;height:9px;border-radius:50%;background:var(--c)}
 </style>
-<aside id="panel" class="glass">
-  <button id="grip" class="grip" aria-label="Ampliar o reducir el panel"></button>
-  <div class="in">
-    <header class="brand">
-      <div class="mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0a0c12" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l7 16 7-16"/></svg></div>
-      <div><h1>Vagonia</h1><p>Todos los trenes de España, en directo</p></div>
-    </header>
-    <div class="live" id="live"><i></i><span id="age">Conectando con Renfe…</span></div>
-    <div id="banner" hidden></div>
-
+<div id="top">
+  <header id="panel" class="glass">
+    <div class="logo"><img src="/assets/logo-bar.png" alt="Vagonia" width="105" height="46"><div class="live" id="live"><i></i><span id="age">Conectando…</span></div></div>
     <section class="stats" aria-live="polite">
-      <div class="stat hero"><span class="num" id="sTot">—</span><small>trenes circulando ahora</small></div>
+      <div class="stat"><span class="num" id="sTot">—</span><small>trenes ahora</small></div>
       <div class="stat"><span class="num" id="sC" style="color:var(--cer)">—</span><small>Cercanías</small></div>
-      <div class="stat"><span class="num" id="sL">—</span><small>Larga y media distancia</small></div>
-      <div class="stat"><span class="num" id="sP">—</span><small>puntuales (≤ 5 min)</small></div>
+      <div class="stat"><span class="num" id="sL">—</span><small>Larga y media</small></div>
+      <div class="stat"><span class="num" id="sP">—</span><small>puntuales</small></div>
       <div class="stat"><span class="num" id="sD">—</span><small>retraso medio</small></div>
     </section>
-    <button class="fast" id="fast" hidden></button>
-    <p class="sub" id="night" hidden>De madrugada circulan muy pocos trenes: vuelve a partir de las 6:00 para ver el mapa lleno.</p>
-
-<style>
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
-.seg{display:flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);width:100%}
-.seg button{flex:1;border:0;background:none;padding:9px 6px;border-radius:9px;font-size:13px;color:var(--mute);min-height:40px}
-.seg button[aria-pressed=true]{background:rgba(255,255,255,.1);color:var(--ink);font-weight:600}
-.tog{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--mute);cursor:pointer;padding:6px 2px;min-height:40px}
-.tog input{appearance:none;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.12);position:relative;margin:0;cursor:pointer;transition:.2s}
-.tog input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
-.tog input:checked{background:var(--acc)}.tog input:checked::after{left:19px}
-.search{position:relative;margin:6px 0 0}
-.search input{width:100%;padding:12px 14px 12px 40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:16px;outline:none}
-.search input:focus{border-color:rgba(255,106,61,.6)}
-.search svg{position:absolute;left:13px;top:50%;translate:0 -50%;opacity:.5}
-.key{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 2px 0;font-size:12px;color:var(--mute)}
-.key span{display:flex;align-items:center;gap:6px}.key i{width:9px;height:9px;border-radius:50%;background:var(--c)}
-</style>
-    <section class="filters">
-      <div class="seg" role="group" aria-label="Tipo de tren">
-        <button data-k="all" aria-pressed="true">Todos</button>
-        <button data-k="c" aria-pressed="false">Cercanías</button>
-        <button data-k="l" aria-pressed="false">Larga y media</button>
+    <div class="tools">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Tren, línea o estación" autocomplete="off" aria-label="Buscar un tren, una línea o una estación">
       </div>
-      <label class="tog"><input type="checkbox" id="late"> Solo trenes con retraso</label>
-    </section>
-    <div class="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Busca un tren, una línea o una estación" autocomplete="off" aria-label="Buscar">
+      <button class="tbtn" id="bList" aria-expanded="false" aria-controls="drop">Retrasos <b id="listN"></b></button>
+      <button class="tbtn" id="bAl" aria-expanded="false" aria-controls="drop">Avisos <b id="nAl"></b></button>
+      <button class="tbtn cine-btn" id="cineBtn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Modo cine</button>
     </div>
-    <div class="key" aria-label="Leyenda">
-      <span style="--c:var(--ok)"><i></i>Puntual</span><span style="--c:var(--warn)"><i></i>+6 a 15 min</span><span style="--c:var(--bad)"><i></i>+15 min</span><span style="--c:var(--cer)"><i></i>Cercanías</span>
+  </header>
+  <div id="sub">
+    <div class="seg" role="group" aria-label="Tipo de tren">
+      <button data-k="all" aria-pressed="true">Todos</button>
+      <button data-k="c" aria-pressed="false">Cercanías</button>
+      <button data-k="l" aria-pressed="false">Larga y media</button>
     </div>
+    <label class="chip tog"><input type="checkbox" id="late">Solo con retraso</label>
+    <button class="chip fast" id="fast" hidden></button>
+    <span class="sep" aria-hidden="true"></span>
+    <nav id="places" aria-label="Ir a"></nav>
+    <span class="chip note" id="night" hidden>De madrugada circulan pocos trenes: el mapa se llena a partir de las 6:00</span>
+    <span class="chip" id="banner" hidden></span>
+  </div>
+</div>
+<div id="key" class="glass" aria-label="Leyenda">
+  <span style="--c:var(--ok)"><i></i>Puntual</span><span style="--c:var(--warn)"><i></i>+6 a 15 min</span><span style="--c:var(--bad)"><i></i>+15 min</span><span style="--c:var(--cer)"><i></i>Cercanías</span>
+</div>
 
 <style>
-.block{margin:22px 0 0}
-.block h2{font-size:15px;margin:0 0 8px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
-.block h2 small{font-family:Inter;font-weight:500;color:var(--mute);font-size:12px}
+#drop{position:fixed;z-index:6;top:calc(var(--topH,120px) + 20px);right:12px;width:390px;max-height:calc(100% - var(--topH,120px) - 40px);overflow:auto;padding:16px;scrollbar-width:thin}
+#drop[hidden]{display:none}
+#drop h2{font-size:15px;margin:2px 4px 8px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+#drop h2 small{font-family:Inter;font-weight:500;color:var(--mute);font-size:12px}
 #rows{list-style:none;margin:0;padding:0}
 #rows button{width:100%;display:flex;align-items:center;gap:12px;padding:9px 10px;border:0;background:none;border-radius:12px;text-align:left;min-height:52px}
 #rows button:hover{background:rgba(255,255,255,.05)}
@@ -124,35 +134,24 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .rt{display:flex;flex-direction:column;overflow:hidden}
 .rt b{font-weight:600;font-size:14px}
 .rt small{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.empty{color:var(--mute);font-size:13.5px;padding:6px 2px}
-#mine{padding:14px;border-radius:14px;background:rgba(255,106,61,.08);border:1px solid rgba(255,106,61,.25)}
+.empty{color:var(--mute);font-size:13.5px;padding:6px 4px}
+#mineWrap{margin:0 0 14px}
+#mine{padding:14px;border-radius:14px;background:rgba(34,180,230,.08);border:1px solid rgba(34,180,230,.25)}
 #mine b{display:block}#mine p{margin:2px 0 10px;color:var(--mute);font-size:13px}
-details summary{cursor:pointer;list-style:none;font:700 15px "Space Grotesk",Inter,sans-serif;display:flex;justify-content:space-between;min-height:40px;align-items:center}
-details summary::-webkit-details-marker{display:none}
-details summary::after{content:"+";color:var(--mute);font-size:20px}
-details[open] summary::after{content:"–"}
-#alRows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+#alRows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #alRows li{font-size:13px;color:#c9cfdb;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line);white-space:pre-line}
-.foot{margin:22px 0 4px;font-size:12px;color:var(--mute);line-height:1.6}
+.foot{margin:16px 4px 2px;font-size:12px;color:var(--mute);line-height:1.6}
 .foot a{color:#b9c0d0}
 </style>
-    <section class="block" id="mineWrap" hidden><div id="mine"></div></section>
-    <section class="block">
-      <h2><span id="listT">Más retrasados ahora</span><small id="listN"></small></h2>
-      <ol id="rows"></ol>
-    </section>
-    <section class="block">
-      <details id="alerts"><summary><span>Avisos de servicio <small id="nAl" style="color:var(--mute);font:500 12px Inter"></small></span></summary><ul id="alRows"></ul></details>
-    </section>
-    <p class="foot">Datos abiertos de <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a>, actualizados cada 15 segundos. Entre una actualización y otra, el movimiento de los trenes se interpola. Vagonia no es una app oficial de Renfe.</p>
-  </div>
+<aside id="drop" class="glass" hidden>
+  <section id="mineWrap" hidden><div id="mine"></div></section>
+  <section id="dList"><h2><span id="listT">Más retrasados ahora</span><small id="listC"></small></h2><ol id="rows"></ol></section>
+  <section id="dAl" hidden><h2><span>Avisos de servicio</span></h2><ul id="alRows"></ul></section>
+  <p class="foot">Datos abiertos de <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a>, actualizados cada 15 segundos. Entre una actualización y otra, el movimiento de los trenes se interpola. Vagonia no es una app oficial de Renfe.</p>
 </aside>
 
 <style>
-#places{position:fixed;z-index:2;top:16px;left:404px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
-#places button{pointer-events:auto;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:500;min-height:38px}
-#places button:hover{border-color:rgba(255,106,61,.5)}
-#detail{position:fixed;z-index:4;top:16px;right:16px;width:350px;max-height:calc(100% - 32px);overflow:auto;padding:22px}
+#detail{position:fixed;z-index:4;top:calc(var(--topH,120px) + 20px);right:12px;width:350px;max-height:calc(100% - var(--topH,120px) - 40px);overflow:auto;padding:22px}
 #detail .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.06);font-size:18px}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.07)}
 .badge i{width:8px;height:8px;border-radius:50%;background:var(--c)}
@@ -164,7 +163,7 @@ details[open] summary::after{content:"–"}
 .track{margin:18px 0 0;display:grid;gap:0}
 .stop{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
 .stop i{width:12px;height:12px;border-radius:50%;border:2px solid var(--mute);margin:5px 0 0 3px}
-.stop.now i{border-color:var(--acc);background:var(--acc);box-shadow:0 0 0 5px rgba(255,106,61,.2)}
+.stop.now i{border-color:var(--acc);background:var(--acc);box-shadow:0 0 0 5px rgba(34,180,230,.2)}
 .stop b{font-weight:600}.stop small{display:block;color:var(--mute);font-size:12.5px}
 .rail{width:2px;height:22px;background:linear-gradient(var(--mute),var(--acc));margin-left:8px}
 .facts{margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
@@ -173,39 +172,46 @@ details[open] summary::after{content:"–"}
 .acts{display:grid;gap:8px;margin:18px 0 0}
 .btn{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:12px;padding:11px 14px;font-weight:600;font-size:14px;min-height:44px}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#0a0c12}
-.btn[aria-pressed=true]{background:rgba(255,106,61,.16);border-color:rgba(255,106,61,.5);color:#ffb59c}
+.btn[aria-pressed=true]{background:rgba(34,180,230,.16);border-color:rgba(34,180,230,.5);color:#8fdcf7}
 #toast{position:fixed;z-index:9;left:50%;bottom:28px;translate:-50% 20px;opacity:0;padding:12px 18px;border-radius:14px;background:#1b2031;border:1px solid var(--line);font-size:14px;transition:.3s;pointer-events:none;max-width:calc(100% - 32px)}
 #toast.on{opacity:1;translate:-50% 0}
-.grip{display:none}
 
-@media (max-width:760px){
-  #panel{top:auto;left:0;right:0;bottom:0;width:auto;height:44vh;border-radius:22px 22px 0 0;transition:height .3s}
-  #panel.open{height:86vh}
-  #panel .in{padding:8px 18px 18px}
-  .grip{display:block;flex:none;height:28px;border:0;background:none;position:relative}
-  .grip::after{content:"";position:absolute;left:50%;top:10px;translate:-50% 0;width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.25)}
-  .brand h1{font-size:32px}.mark{width:40px;height:40px}
-  .stat.hero .num{font-size:42px}
-  #places{left:12px;right:12px;top:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  #places button{flex:none}
-  #detail{top:auto;left:0;right:0;bottom:0;width:auto;max-height:78vh;border-radius:22px 22px 0 0}
-  .maplibregl-ctrl-bottom-right{bottom:44vh}
+@media (max-width:1480px){ .live span{display:none} }
+@media (max-width:1300px) and (min-width:901px){ .stats .stat:nth-child(n+4){display:none} .search{width:190px} }
+@media (max-width:1060px) and (min-width:901px){ .stats .stat:nth-child(3){display:none} .search{width:160px} }
+@media (max-width:900px){
+  #top{top:8px;left:8px;right:8px;gap:6px}
+  #panel{flex-wrap:wrap;gap:8px;padding:8px}
+  .tools{display:contents}
+  .logo{order:1;padding-left:4px}.logo img{height:36px;width:auto}
+  #bList{order:2;margin-left:auto}#bAl{order:3}
+  .stats{order:4;flex-basis:100%;justify-content:space-between;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+  .stat{padding:2px 10px}.stat .num{font-size:19px}
+  .search{order:5;flex:1;width:auto}
+  .cine-btn{order:6}
+  .tbtn{padding:0 12px;font-size:13px}
+  #sub{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  #sub>*{flex:none}
+  #key{display:none}
+  #drop{left:8px;right:8px;width:auto}
+  #detail{top:auto;left:0;right:0;bottom:0;width:auto;max-height:70vh;border-radius:22px 22px 0 0}
 }
 </style>
 <style>
 #intro{position:fixed;inset:0;z-index:20;display:grid;place-content:center;text-align:center;background:#07090f;pointer-events:none;animation:introOut 1.1s ease 1.9s forwards}
-#intro b{font:700 clamp(52px,11vw,120px)/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.04em;background:linear-gradient(90deg,#fff 0%,#fff 40%,#ff6a3d 50%,#fff 60%,#fff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 1.8s ease .2s both}
+#intro img{width:min(540px,78vw);height:auto;display:block;margin:0 auto;animation:rise 1.4s cubic-bezier(.2,.8,.2,1) .1s both}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.97);filter:blur(6px)}}
 #intro small{display:block;margin-top:14px;color:var(--mute);font-size:15px;animation:up .8s ease .5s both}
 @keyframes sheen{from{background-position:100% 0;opacity:0;transform:translateY(12px)}30%{opacity:1;transform:none}to{background-position:0 0}}
 @keyframes up{from{opacity:0;transform:translateY(8px)}}
 @keyframes introOut{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#intro{display:none}}
-#panel,#places{animation:enter .9s cubic-bezier(.2,.8,.2,1) 2.3s both}
+#top,#key{animation:enter .9s cubic-bezier(.2,.8,.2,1) 2.3s both}
 @keyframes enter{from{opacity:0;transform:translateY(14px)}}
-.cine-btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc)!important;border-color:var(--acc)!important;color:#0a0c12;font-weight:700!important}
+.cine-btn{background:var(--acc)!important;border-color:var(--acc)!important;color:#06131a!important;font-weight:700!important}
 #cine{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
 body.cine #cine{display:block}
-body.cine #panel,body.cine #places,body.cine #detail,body.cine .maplibregl-ctrl-bottom-right{opacity:0;pointer-events:none;transition:opacity .5s}
+body.cine #top,body.cine #key,body.cine #drop,body.cine #detail,body.cine .maplibregl-ctrl-bottom-right{opacity:0;pointer-events:none;transition:opacity .5s}
 #cine::before{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(transparent,rgba(5,7,12,.92))}
 #cine::after{content:"";position:absolute;inset:0 0 auto 0;height:18%;background:linear-gradient(rgba(5,7,12,.7),transparent)}
 .lt{position:absolute;left:clamp(20px,5vw,64px);right:clamp(20px,5vw,64px);bottom:clamp(28px,7vh,72px);z-index:1}
@@ -223,13 +229,12 @@ body.cine #panel,body.cine #places,body.cine #detail,body.cine .maplibregl-ctrl-
 .ctop button{pointer-events:auto;border:1px solid rgba(255,255,255,.2);background:rgba(10,12,18,.5);backdrop-filter:blur(10px);border-radius:999px;padding:10px 18px;font-weight:600;min-height:44px}
 .lt h2,.lt p,.lt .m{animation:up .7s ease both}
 </style>
-<div id="intro" aria-hidden="true"><div><b>Vagonia</b><small>Todos los trenes de España, en directo</small></div></div>
+<div id="intro" aria-hidden="true"><div><img src="/assets/logo-intro.png" alt="" width="540" height="240"><small>Todos los trenes de España, en directo</small></div></div>
 <div id="cine" aria-live="polite">
   <div class="ctop"><b><i></i>Modo cine</b><button id="cineX">Salir · Esc</button></div>
   <div class="lt" id="lt"></div>
   <div class="bar" id="bar"></div>
 </div>
-<nav id="places" aria-label="Ir a"></nav>
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
 
@@ -268,7 +273,7 @@ try { watch = JSON.parse(localStorage.getItem('vagonia.watch') || 'null'); } cat
 
 const st = c => (c && (stations[c]?.[0] || SST[c])) || null;
 const stName = c => st(c) || (c ? 'Estación ' + c : '—');
-const col = t => t.delay == null ? (t.k === 'c' ? '#5cc8ff' : '#c4cad8') : t.delay <= 5 ? '#3ddc97' : t.delay <= 15 ? '#ffb020' : '#ff4d5e';
+const col = t => t.delay == null ? (t.k === 'c' ? '#a3b8ff' : '#c4cad8') : t.delay <= 5 ? '#3ddc97' : t.delay <= 15 ? '#ffb020' : '#ff4d5e';
 const fmtV = v => v == null ? 'Calculando…' : v < 4 ? 'Parado' : Math.round(v) + ' km/h';
 const fmtD = d => d == null ? '—' : d <= 0 ? 'Puntual' : '+' + d + ' min';
 const nuc = t => { let best = null, bd = 1e9; for (const [n,a,o] of NUC) { const d = (a-t.lat)**2 + ((o-t.lon)*Math.cos(t.lat*Math.PI/180))**2; if (d < bd) { bd = d; best = n; } } return best; };
@@ -364,7 +369,7 @@ function renderStats() {
   for (const o of T.values()) if (o.v != null && o.v >= 4 && (!best || o.v > best.v)) best = o;
   const f = $('#fast');
   f.hidden = !best;
-  if (best) { f.dataset.id = best.d.id; f.innerHTML = `<span class="num">${Math.round(best.v)}<small style="display:inline;font-size:13px"> km/h</small></span><span><small>El tren más rápido ahora</small><b>${esc(title(best.d))}</b><small>${esc(where(best.d))}</small></span>`; }
+  if (best) { f.dataset.id = best.d.id; f.innerHTML = `<small>Más rápido</small><span class="num">${Math.round(best.v)} km/h</span><small>${esc(title(best.d))}</small>`; }
   const h = new Date().getHours();
   $('#night').hidden = !(all.length < 80 && (h < 6 || sampleMode));
   const b = $('#banner');
@@ -384,14 +389,16 @@ function renderLists() {
   if (F.q) { head = 'Resultados'; items = list.sort((a,b) => (b.delay??-1) - (a.delay??-1)); }
   else { head = 'Más retrasados ahora'; items = list.filter(t => (t.delay ?? 0) > 0).sort((a,b) => b.delay - a.delay); }
   $('#listT').textContent = head;
-  $('#listN').textContent = items.length ? (items.length > 12 ? '12 de ' + items.length : items.length) : '';
+  $('#listC').textContent = items.length ? (items.length > 12 ? '12 de ' + items.length : items.length) : '';
+  const late = data.trains.filter(t => (t.delay ?? 0) > 5).length;
+  $('#listN').textContent = late || '';
   $('#rows').innerHTML = items.length ? items.slice(0, 12).map(row).join('')
     : `<li class="empty">${F.q ? 'Ningún tren coincide con tu búsqueda.' : 'Ahora mismo no hay trenes con retraso en esta vista.'}</li>`;
   renderMine();
 }
 function renderAlerts() {
   const a = data.alerts || [];
-  $('#nAl').textContent = a.length ? '(' + a.length + ')' : '';
+  $('#nAl').textContent = a.length || '';
   $('#alRows').innerHTML = a.length ? a.slice(0, 30).map(x => `<li>${esc(x.t)}</li>`).join('') : '<li>No hay avisos activos.</li>';
 }
 function renderMine() {
@@ -443,7 +450,7 @@ function select(id, fly = true) {
   sel = id; follow = false;
   const o = T.get(id); if (!o) return;
   renderDetail();
-  if (fly && map && ready) map.flyTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 11 : 8.5), speed: 1.4, padding: SMALL ? {bottom: innerHeight*.45} : {left: 380, right: 360}});
+  if (fly && map && ready) map.flyTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 11 : 8.5), speed: 1.4, padding: SMALL ? {top: $('#top').offsetHeight + 10, bottom: innerHeight*.5} : {top: $('#top').offsetHeight + 10, right: 370}});
   if (SMALL) $('#panel').classList.remove('open');
 }
 function closeDetail() { sel = null; follow = false; $('#detail').hidden = true; }
@@ -521,7 +528,7 @@ function initMap() {
     map.addSource('tr', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
     const R = (c, l) => ['interpolate',['linear'],['zoom'],4,['case',['==',['get','k'],'c'],c[0],l[0]],10,['case',['==',['get','k'],'c'],c[1],l[1]],14,['case',['==',['get','k'],'c'],c[2],l[2]]];
     map.addLayer({id: 'tr-glow', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([6,14,22],[12,22,30]), 'circle-blur': 1, 'circle-opacity': .45}});
-    map.addLayer({id: 'tr-sel', type: 'circle', source: 'tr', filter: ['==',['get','s'],1], paint: {'circle-color': 'rgba(0,0,0,0)', 'circle-radius': R([12,18,24],[16,24,30]), 'circle-stroke-color': '#ff6a3d', 'circle-stroke-width': 2.5}});
+    map.addLayer({id: 'tr-sel', type: 'circle', source: 'tr', filter: ['==',['get','s'],1], paint: {'circle-color': 'rgba(0,0,0,0)', 'circle-radius': R([12,18,24],[16,24,30]), 'circle-stroke-color': '#22b4e6', 'circle-stroke-width': 2.5}});
     map.addLayer({id: 'tr-core', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([2.2,4.5,7],[4,6.5,9]), 'circle-stroke-color': '#0a0c12', 'circle-stroke-width': 1.2}});
     map.addLayer({id: 'tr-dir', type: 'symbol', source: 'tr', filter: ['has','b'], minzoom: 6.5,
       layout: {'icon-image': 'arrow', 'icon-rotate': ['get','b'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
@@ -655,7 +662,21 @@ function tick() {
 }
 
 // ---------- Eventos ----------
-$('#places').innerHTML = `<button class="cine-btn" id="cineBtn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Modo cine</button>` + PLACES.map((p, i) => `<button data-p="${i}">${esc(p[0])}</button>`).join('');
+$('#places').innerHTML = PLACES.map((p, i) => `<button class="chip" data-p="${i}">${esc(p[0])}</button>`).join('');
+$('#cineBtn').addEventListener('click', startCine);
+// Desplegable de retrasos / avisos
+function openDrop(v) {
+  $('#drop').hidden = false; $('#drop').dataset.v = v;
+  $('#dList').hidden = v !== 'list'; $('#dAl').hidden = v !== 'al';
+  $('#bList').setAttribute('aria-expanded', v === 'list'); $('#bAl').setAttribute('aria-expanded', v === 'al');
+  if (sel) closeDetail();
+}
+function closeDrop() { $('#drop').hidden = true; $('#bList').setAttribute('aria-expanded', false); $('#bAl').setAttribute('aria-expanded', false); }
+$('#bList').addEventListener('click', () => $('#drop').hidden || $('#drop').dataset.v !== 'list' ? openDrop('list') : closeDrop());
+$('#bAl').addEventListener('click', () => $('#drop').hidden || $('#drop').dataset.v !== 'al' ? openDrop('al') : closeDrop());
+$('#q').addEventListener('focus', () => openDrop('list'));
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#drop,#bList,#bAl,.search,#detail')) closeDrop(); });
+new ResizeObserver(() => document.documentElement.style.setProperty('--topH', $('#top').offsetHeight + 'px')).observe($('#top'));
 $('#places').addEventListener('click', e => {
   if (e.target.closest('#cineBtn')) return startCine();
   const b = e.target.closest('button[data-p]'); if (!b || !map) return;
@@ -673,13 +694,12 @@ $('#q').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const first = $('#rows button'); if (first) select(first.dataset.id);
 });
-$('#panel').addEventListener('click', e => {
-  const r = e.target.closest('#rows button'); if (r) return select(r.dataset.id);
+document.addEventListener('click', e => {
+  const r = e.target.closest('#rows button'); if (r) { closeDrop(); return select(r.dataset.id); }
   const fb = e.target.closest('#fast'); if (fb) return select(fb.dataset.id);
   const g = e.target.closest('[data-go]'); if (g) return select(g.dataset.go);
   if (e.target.closest('[data-unwatch]')) { watch = null; saveWatch(); renderMine(); if (sel) renderDetail(); }
 });
-$('#grip').addEventListener('click', () => $('#panel').classList.toggle('open'));
 $('#detail').addEventListener('click', e => {
   if (e.target.closest('.x')) return closeDetail();
   if (e.target.closest('[data-follow]')) {
@@ -689,7 +709,7 @@ $('#detail').addEventListener('click', e => {
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
 });
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cine.on) stopCine(); else if (sel) closeDetail(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
