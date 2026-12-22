@@ -1,0 +1,9 @@
+{
+  "name": "vagonia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vagonia: todos los trenes de España moviéndose en directo sobre el mapa, con datos abiertos de Renfe.",
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vagonia · Trenes de España en directo</title>
+<meta name="description" content="Todos los trenes de Renfe moviéndose en directo sobre el mapa: Cercanías, larga y media distancia, retrasos y avisos de servicio.">
+<meta name="theme-color" content="#0a0c12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c12'/%3E%3Cpath d='M18 14l14 36 14-36' fill='none' stroke='%23ff6a3d' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0c12;--glass:rgba(13,16,25,.84);--line:rgba(255,255,255,.08);--ink:#eef1f7;--mute:#8d95a9;--acc:#ff6a3d;--ok:#3ddc97;--warn:#ffb020;--bad:#ff4d5e;--cer:#5cc8ff;--ld:#c4cad8;--r:18px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#map{position:fixed;inset:0;background:radial-gradient(ellipse at 40% 45%,#141a28,#0a0c12 70%)}
+#mapFail{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:24px}
+.maplibregl-ctrl-attrib{background:rgba(10,12,18,.7)!important;color:var(--mute)}
+.maplibregl-ctrl-attrib a{color:#b9c0d0!important}
+.maplibregl-ctrl-group{background:var(--glass)!important;border:1px solid var(--line);box-shadow:none!important}
+.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)!important}
+.maplibregl-ctrl-group button span{filter:invert(1)}
+.maplibregl-popup-content{background:#141826;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.maplibregl-popup-tip{display:none}
+</style>
+<div id="map" aria-label="Mapa de trenes en directo"></div>
+
+<style>
+#panel{position:fixed;z-index:3;top:16px;left:16px;bottom:16px;width:372px;display:flex;flex-direction:column;overflow:hidden}
+#panel .in{overflow-y:auto;padding:22px 22px 14px;scrollbar-width:thin}
+.brand{display:flex;align-items:center;gap:14px}
+.mark{width:46px;height:46px;border-radius:14px;background:var(--acc);display:grid;place-items:center;flex:none;box-shadow:0 8px 26px rgba(255,106,61,.35)}
+.brand h1{margin:0;font-size:40px;line-height:1;letter-spacing:-.02em}
+.brand p{margin:3px 0 0;color:var(--mute);font-size:14px}
+.live{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:13px;color:var(--mute)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:ping 2s infinite}
+.live.off i{background:var(--warn);animation:none}
+@keyframes ping{70%{box-shadow:0 0 0 9px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+#banner{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.25);color:#ffd28a;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 0}
+.stat{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.stat .num{display:block;font-size:30px;font-weight:700;line-height:1.1}
+.stat small{color:var(--mute);font-size:12.5px}
+.stat.hero{grid-column:1/-1;display:flex;align-items:baseline;gap:12px}
+.stat.hero .num{font-size:52px;letter-spacing:-.03em}
+.sub{margin:10px 2px 0;color:var(--mute);font-size:13px}
+</style>
+<aside id="panel" class="glass">
+  <button id="grip" class="grip" aria-label="Ampliar o reducir el panel"></button>
+  <div class="in">
+    <header class="brand">
+      <div class="mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0a0c12" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l7 16 7-16"/></svg></div>
+      <div><h1>Vagonia</h1><p>Todos los trenes de España, en directo</p></div>
+    </header>
+    <div class="live" id="live"><i></i><span id="age">Conectando con Renfe…</span></div>
+    <div id="banner" hidden></div>
+
+    <section class="stats" aria-live="polite">
+      <div class="stat hero"><span class="num" id="sTot">—</span><small>trenes circulando ahora</small></div>
+      <div class="stat"><span class="num" id="sC" style="color:var(--cer)">—</span><small>Cercanías</small></div>
+      <div class="stat"><span class="num" id="sL">—</span><small>Larga y media distancia</small></div>
+      <div class="stat"><span class="num" id="sP">—</span><small>puntuales (≤ 5 min)</small></div>
+      <div class="stat"><span class="num" id="sD">—</span><small>retraso medio</small></div>
+    </section>
+    <p class="sub" id="night" hidden>De madrugada circulan muy pocos trenes: vuelve a partir de las 6:00 para ver el mapa lleno.</p>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+.seg{display:flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);width:100%}
+.seg button{flex:1;border:0;background:none;padding:9px 6px;border-radius:9px;font-size:13px;color:var(--mute);min-height:40px}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.1);color:var(--ink);font-weight:600}
+.tog{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--mute);cursor:pointer;padding:6px 2px;min-height:40px}
+.tog input{appearance:none;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.12);position:relative;margin:0;cursor:pointer;transition:.2s}
+.tog input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.tog input:checked{background:var(--acc)}.tog input:checked::after{left:19px}
+.search{position:relative;margin:6px 0 0}
+.search input{width:100%;padding:12px 14px 12px 40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:16px;outline:none}
+.search input:focus{border-color:rgba(255,106,61,.6)}
+.search svg{position:absolute;left:13px;top:50%;translate:0 -50%;opacity:.5}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 2px 0;font-size:12px;color:var(--mute)}
+.key span{display:flex;align-items:center;gap:6px}.key i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+</style>
+    <section class="filters">
+      <div class="seg" role="group" aria-label="Tipo de tren">
+        <button data-k="all" aria-pressed="true">Todos</button>
+        <button data-k="c" aria-pressed="false">Cercanías</button>
+        <button data-k="l" aria-pressed="false">Larga y media</button>
+      </div>
+      <label class="tog"><input type="checkbox" id="late"> Solo trenes con retraso</label>
+    </section>
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Busca un tren, una línea o una estación" autocomplete="off" aria-label="Buscar">
+    </div>
+    <div class="key" aria-label="Leyenda">
+      <span style="--c:var(--ok)"><i></i>Puntual</span><span style="--c:var(--warn)"><i></i>+6 a 15 min</span><span style="--c:var(--bad)"><i></i>+15 min</span><span style="--c:var(--cer)"><i></i>Cercanías</span>
+    </div>
+
+<style>
+.block{margin:22px 0 0}
+.block h2{font-size:15px;margin:0 0 8px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.block h2 small{font-family:Inter;font-weight:500;color:var(--mute);font-size:12px}
+#rows{list-style:none;margin:0;padding:0}
+#rows button{width:100%;display:flex;align-items:center;gap:12px;padding:9px 10px;border:0;background:none;border-radius:12px;text-align:left;min-height:52px}
+#rows button:hover{background:rgba(255,255,255,.05)}
+.pill{flex:none;min-width:54px;text-align:center;padding:4px 8px;border-radius:8px;font:700 13px "Space Grotesk",Inter,sans-serif;color:#0a0c12;background:var(--c)}
+.rt{display:flex;flex-direction:column;overflow:hidden}
+.rt b{font-weight:600;font-size:14px}
+.rt small{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--mute);font-size:13.5px;padding:6px 2px}
+#mine{padding:14px;border-radius:14px;background:rgba(255,106,61,.08);border:1px solid rgba(255,106,61,.25)}
+#mine b{display:block}#mine p{margin:2px 0 10px;color:var(--mute);font-size:13px}
+details summary{cursor:pointer;list-style:none;font:700 15px "Space Grotesk",Inter,sans-serif;display:flex;justify-content:space-between;min-height:40px;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";color:var(--mute);font-size:20px}
+details[open] summary::after{content:"–"}
+#alRows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+#alRows li{font-size:13px;color:#c9cfdb;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line);white-space:pre-line}
+.foot{margin:22px 0 4px;font-size:12px;color:var(--mute);line-height:1.6}
+.foot a{color:#b9c0d0}
+</style>
+    <section class="block" id="mineWrap" hidden><div id="mine"></div></section>
+    <section class="block">
+      <h2><span id="listT">Más retrasados ahora</span><small id="listN"></small></h2>
+      <ol id="rows"></ol>
+    </section>
+    <section class="block">
+      <details id="alerts"><summary><span>Avisos de servicio <small id="nAl" style="color:var(--mute);font:500 12px Inter"></small></span></summary><ul id="alRows"></ul></details>
+    </section>
+    <p class="foot">Datos abiertos de <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a>, actualizados cada 15 segundos. Entre una actualización y otra, el movimiento de los trenes se interpola. Vagonia no es una app oficial de Renfe.</p>
+  </div>
+</aside>
+
+<style>
+#places{position:fixed;z-index:2;top:16px;left:404px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+#places button{pointer-events:auto;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:500;min-height:38px}
+#places button:hover{border-color:rgba(255,106,61,.5)}
+#detail{position:fixed;z-index:4;top:16px;right:16px;width:350px;max-height:calc(100% - 32px);overflow:auto;padding:22px}
+#detail .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.06);font-size:18px}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.07)}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+#detail h2{font-size:30px;margin:12px 0 2px;line-height:1.1}
+.route{color:#c9cfdb;margin:0}
+.delay{margin:18px 0 0;padding:16px;border-radius:14px;background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.delay .num{font-size:40px;font-weight:700;color:var(--c);line-height:1}
+.delay small{display:block;color:var(--mute);margin-top:4px;font-size:13px}
+.track{margin:18px 0 0;display:grid;gap:0}
+.stop{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
+.stop i{width:12px;height:12px;border-radius:50%;border:2px solid var(--mute);margin:5px 0 0 3px}
+.stop.now i{border-color:var(--acc);background:var(--acc);box-shadow:0 0 0 5px rgba(255,106,61,.2)}
+.stop b{font-weight:600}.stop small{display:block;color:var(--mute);font-size:12.5px}
+.rail{width:2px;height:22px;background:linear-gradient(var(--mute),var(--acc));margin-left:8px}
+.facts{margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
+.facts div{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035)}
+.facts small{display:block;color:var(--mute);font-size:12px}
+.acts{display:grid;gap:8px;margin:18px 0 0}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:12px;padding:11px 14px;font-weight:600;font-size:14px;min-height:44px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#0a0c12}
+.btn[aria-pressed=true]{background:rgba(255,106,61,.16);border-color:rgba(255,106,61,.5);color:#ffb59c}
+#toast{position:fixed;z-index:9;left:50%;bottom:28px;translate:-50% 20px;opacity:0;padding:12px 18px;border-radius:14px;background:#1b2031;border:1px solid var(--line);font-size:14px;transition:.3s;pointer-events:none;max-width:calc(100% - 32px)}
+#toast.on{opacity:1;translate:-50% 0}
+.grip{display:none}
+
+@media (max-width:760px){
+  #panel{top:auto;left:0;right:0;bottom:0;width:auto;height:44vh;border-radius:22px 22px 0 0;transition:height .3s}
+  #panel.open{height:86vh}
+  #panel .in{padding:8px 18px 18px}
+  .grip{display:block;flex:none;height:28px;border:0;background:none;position:relative}
+  .grip::after{content:"";position:absolute;left:50%;top:10px;translate:-50% 0;width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.25)}
+  .brand h1{font-size:32px}.mark{width:40px;height:40px}
+  .stat.hero .num{font-size:42px}
+  #places{left:12px;right:12px;top:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #places button{flex:none}
+  #detail{top:auto;left:0;right:0;bottom:0;width:auto;max-height:78vh;border-radius:22px 22px 0 0}
+  .maplibregl-ctrl-bottom-right{bottom:44vh}
+}
+</style>
+<nav id="places" aria-label="Ir a"></nav>
+<aside id="detail" class="glass" hidden aria-live="polite"></aside>
+<div id="toast" role="status"></div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const POLL = 15000;
+const SMALL = innerWidth < 760;
+
+// Núcleos de Cercanías (para saber a qué ciudad pertenece cada tren)
+const NUC = [['Madrid',40.42,-3.70],['Barcelona',41.39,2.17],['Valencia',39.47,-0.38],['Sevilla',37.39,-5.98],['Málaga',36.72,-4.42],['Cádiz',36.53,-6.20],['Bilbao',43.26,-2.93],['San Sebastián',43.32,-1.98],['Santander',43.46,-3.81],['Asturias',43.40,-5.80],['Murcia/Alicante',38.10,-0.90],['Zaragoza',41.65,-0.89]];
+const PLACES = [['España',[-3.6,40.0],SMALL?4.3:5.3],['Madrid',[-3.70,40.42],9.3],['Barcelona',[2.05,41.45],9],['Valencia',[-0.38,39.47],9.2],['Sevilla',[-5.98,37.39],9.4],['Málaga',[-4.5,36.68],9.4],['Bilbao',[-2.93,43.26],9.6],['Asturias',[-5.8,43.42],9.2]];
+
+// Datos reales capturados de Renfe (23/12, 00:13) para la vista previa sin servidor
+const SAMPLE_AT = '23 de diciembre a las 00:13';
+const SC = 'C1,22132,43.3665,-5.855,S,15211;C1,24723,37.9747,-1.1311,I,61200;C4b,20522,40.4466,-3.6921,I,18002;C8b,27643,40.6926,-4.036,I,12004;C4,20202,40.4065,-3.6895,S,18000;C2,75640,40.6443,-3.1823,S,70200;C4a,20336,40.5464,-3.6351,S,19003;C4b,20520,40.3231,-3.7274,I,37010;C3,20116,40.3424,-3.6838,I,60107;C7,76868,40.4889,-3.3667,S,70103;C1,19945,40.4819,-3.6163,I,98304;C4,20533,40.3413,-3.7124,S,37001;C3,20113,40.2428,-3.7039,S,60103;C4,20531,40.4713,-3.6833,S,17000;C5,19788,40.2967,-3.7925,I,35010;C3,20111,40.417,-3.7032,S,18101;C5,19793,40.417,-3.7032,I,35702;C7,75877,40.4744,-3.8462,I,10007;C5,19795,40.2832,-3.7991,S,35002;C8a,75037,40.5225,-3.8817,S,10100;C5,19791,40.3836,-3.7687,I,35601;C2,75644,40.459,-3.6885,I,17000;C5,19790,40.4063,-3.6897,I,18000;C2,75530,40.5346,-3.2986,S,70104;C4,20327,40.4065,-3.6895,S,18000;C4b,20524,40.6448,-3.7763,S,17005;C5,20941,40.3288,-3.7715,S,35001;C10,75172,40.4655,-3.8077,S,10010';
+const SL = '13946,16,36.9929,-2.5328,6,5000,56310,56305,56308,00:20,0;12692,16,43.2862,-8.2116,34,31412,21010,21001,21004,00:28,0;15024,19,41.392,2.1647,7,71400,79400,71802,71802,22:50,0;18096,19,41.3032,2.0106,51,65400,79400,71700,71801,00:28,0;622,11,42.4174,-8.6362,92,71801,8223,23004,8223,00:30,1;13911,16,37.3327,-5.964,52,54413,51003,51111,51110,00:16,0';
+const SST = {5000:'Granada',56310:'Huércal-Viator',56305:'Gérgal',56308:'Gádor',31412:'A Coruña',21010:'Ferrol',21001:'Betanzos-Cidade',21004:'Pontedeume',71400:'Reus',79400:'Barcelona Estació de França',71802:'Barcelona-Passeig de Gràcia',65400:'Tortosa',71700:'Vilanova i la Geltrú',71801:'Barcelona-Sants',8223:'Vigo Urzaiz',23004:'Pontevedra',54413:'Málaga María Zambrano',51003:'Sevilla-Santa Justa',51111:'Bellavista',51110:'Virgen del Rocío',15211:'Oviedo',61200:'Murcia del Carmen',18002:'Madrid-Nuevos Ministerios',12004:'Collado Mediano',18000:'Madrid-Atocha Cercanías',70200:'Guadalajara',17000:'Madrid-Chamartín-Clara Campoamor',70103:'Alcalá de Henares',35001:'Leganés',35002:'Fuenlabrada',10100:'Pinar de las Rozas',70104:'Meco'};
+const SAL = ['Ascensor de la estación de Nuevos Ministerios, con acceso a vía 8, sentido Aranjuez y Parla, fuera de servicio.','Ascensor de la estación de Embajadores, con acceso a entreplanta a vía 2 sentido Móstoles-El Soto.','Por obras de reforma integral en la línea C-9, el servicio de trenes entre Cercedilla y Puerto de Navacerrada está suspendido.'];
+function sample() {
+  const c = SC.split(';').map(r => { const [line,num,lat,lon,st,stop] = r.split(','); return {id:'c'+num,k:'c',line,num,lat:+lat,lon:+lon,st,stop,delay:null}; });
+  const l = SL.split(';').map(r => { const [num,prod,lat,lon,d,orig,dest,prev,next,eta,acc] = r.split(','); return {id:'l'+num,k:'l',num,prod:+prod,lat:+lat,lon:+lon,delay:+d,orig,dest,prev,next,eta,acc:acc==='1'}; });
+  return {updated:Date.now(),ok:{c:true,l:true},trains:c.concat(l),alerts:SAL.map(t => ({t,stops:[]})),cancelled:0};
+}
+
+// ---------- Estado ----------
+let stations = {};
+let data = null, sampleMode = false, lastOk = 0, failing = false;
+const T = new Map(); // id -> {d, from, to, t0, dur, b}
+const F = {k:'all', late:false, q:''};
+let sel = null, follow = false;
+let watch = null;
+try { watch = JSON.parse(localStorage.getItem('vagonia.watch') || 'null'); } catch {}
+
+const st = c => (c && (stations[c]?.[0] || SST[c])) || null;
+const stName = c => st(c) || (c ? 'Estación ' + c : '—');
+const col = t => t.delay == null ? (t.k === 'c' ? '#5cc8ff' : '#c4cad8') : t.delay <= 5 ? '#3ddc97' : t.delay <= 15 ? '#ffb020' : '#ff4d5e';
+const fmtD = d => d == null ? '—' : d <= 0 ? 'Puntual' : '+' + d + ' min';
+const nuc = t => { let best = null, bd = 1e9; for (const [n,a,o] of NUC) { const d = (a-t.lat)**2 + ((o-t.lon)*Math.cos(t.lat*Math.PI/180))**2; if (d < bd) { bd = d; best = n; } } return best; };
+const title = t => t.k === 'c' ? (t.line || 'Cercanías') + ' · ' + t.num : 'Tren ' + t.num;
+const where = t => {
+  if (t.k === 'l') return (st(t.orig) || 'Origen') + ' → ' + (st(t.dest) || 'destino');
+  const s = st(t.stop), n = nuc(t);
+  if (!s) return 'Cercanías ' + n;
+  return n + ' · ' + ({S:'parado en ',I:'llegando a ',T:'hacia '}[t.st] || 'hacia ') + s;
+};
+const visible = t => (F.k === 'all' || t.k === F.k) && (!F.late || (t.delay ?? 0) > 5) && match(t);
+function match(t) {
+  if (!F.q) return true;
+  const q = F.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hay = [t.num, t.line, t.k === 'c' ? 'cercanias ' + nuc(t) : 'larga media distancia', st(t.orig), st(t.dest), st(t.next), st(t.prev), st(t.stop)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return hay.includes(q);
+}
+
+// ---------- Datos ----------
+async function load() {
+  try {
+    const r = await fetch('/api/trenes', {cache:'no-store'});
+    const j = await r.json();
+    if (!j || !Array.isArray(j.trains)) throw new Error('formato');
+    sampleMode = false; failing = false; lastOk = Date.now();
+    ingest(j);
+  } catch (e) {
+    failing = true;
+    if (!data) { sampleMode = true; lastOk = Date.now(); ingest(sample()); }
+  }
+  tick();
+}
+async function loadStations() {
+  try { const r = await fetch('/api/estaciones'); const j = await r.json(); if (j && Object.keys(j).length) { stations = j; renderLists(); if (sel) renderDetail(); } } catch {}
+}
+
+function brg(a, b) {
+  const y = b[1]-a[1], x = (b[0]-a[0]) * Math.cos(a[1]*Math.PI/180);
+  return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+}
+function pos(o, now) {
+  const p = Math.min(1, Math.max(0, (now - o.t0) / o.dur));
+  return [o.from[0] + (o.to[0]-o.from[0])*p, o.from[1] + (o.to[1]-o.from[1])*p];
+}
+function ingest(j) {
+  data = j;
+  const now = performance.now(), ids = new Set();
+  for (const d of j.trains) {
+    ids.add(d.id);
+    const to = [d.lon, d.lat], o = T.get(d.id);
+    if (!o) { T.set(d.id, {d, from:to, to, t0:now, dur:1, b:null}); continue; }
+    const from = pos(o, now);
+    const far = Math.abs(from[0]-to[0]) + Math.abs(from[1]-to[1]) > 0.4; // >~40 km: salto, no animar
+    const moved = Math.abs(from[0]-to[0]) + Math.abs(from[1]-to[1]) > 0.0003;
+    Object.assign(o, {d, from: far ? to : from, to, t0:now, dur: sampleMode ? 1 : POLL*1.05, b: moved ? brg(from, to) : o.b});
+  }
+  for (const id of T.keys()) if (!ids.has(id)) T.delete(id);
+  if (sel && !T.has(sel)) closeDetail();
+  checkWatch();
+  renderStats(); renderLists(); renderAlerts();
+  if (sel) renderDetail();
+}
+
+// ---------- Panel ----------
+function renderStats() {
+  const all = data.trains, c = all.filter(t => t.k === 'c'), l = all.filter(t => t.k === 'l');
+  const withD = all.filter(t => t.delay != null);
+  $('#sTot').textContent = all.length.toLocaleString('es');
+  $('#sC').textContent = data.ok.c ? c.length : '—';
+  $('#sL').textContent = data.ok.l ? l.length : '—';
+  $('#sP').textContent = withD.length ? Math.round(100 * withD.filter(t => t.delay <= 5).length / withD.length) + '%' : '—';
+  $('#sD').textContent = withD.length ? Math.round(withD.reduce((s,t) => s + Math.max(0,t.delay), 0) / withD.length) + ' min' : '—';
+  const h = new Date().getHours();
+  $('#night').hidden = !(all.length < 80 && (h < 6 || sampleMode));
+  const b = $('#banner');
+  const msgs = [];
+  if (sampleMode) msgs.push('Vista previa con datos reales de Renfe capturados el ' + SAMPLE_AT + '. Publicada en Vercel, Vagonia se actualiza en directo.');
+  if (!sampleMode && !data.ok.c) msgs.push('Los datos de Cercanías no responden ahora mismo.');
+  if (!sampleMode && !data.ok.l) msgs.push('Los datos de larga y media distancia no responden ahora mismo.');
+  b.hidden = !msgs.length; b.textContent = msgs.join(' ');
+}
+function row(t) {
+  return `<li><button data-id="${esc(t.id)}"><span class="pill" style="--c:${col(t)}">${t.delay == null ? (t.k === 'c' ? esc(t.line || 'C') : '—') : esc(fmtD(t.delay))}</span><span class="rt"><b>${esc(title(t))}</b><small>${esc(where(t))}</small></span></button></li>`;
+}
+function renderLists() {
+  if (!data) return;
+  const list = data.trains.filter(visible);
+  let items, head;
+  if (F.q) { head = 'Resultados'; items = list.sort((a,b) => (b.delay??-1) - (a.delay??-1)); }
+  else { head = 'Más retrasados ahora'; items = list.filter(t => (t.delay ?? 0) > 0).sort((a,b) => b.delay - a.delay); }
+  $('#listT').textContent = head;
+  $('#listN').textContent = items.length ? (items.length > 12 ? '12 de ' + items.length : items.length) : '';
+  $('#rows').innerHTML = items.length ? items.slice(0, 12).map(row).join('')
+    : `<li class="empty">${F.q ? 'Ningún tren coincide con tu búsqueda.' : 'Ahora mismo no hay trenes con retraso en esta vista.'}</li>`;
+  renderMine();
+}
+function renderAlerts() {
+  const a = data.alerts || [];
+  $('#nAl').textContent = a.length ? '(' + a.length + ')' : '';
+  $('#alRows').innerHTML = a.length ? a.slice(0, 30).map(x => `<li>${esc(x.t)}</li>`).join('') : '<li>No hay avisos activos.</li>';
+}
+function renderMine() {
+  const w = $('#mineWrap');
+  if (!watch) { w.hidden = true; return; }
+  const o = T.get(watch.id);
+  w.hidden = false;
+  $('#mine').innerHTML = o
+    ? `<b>Mi tren · ${esc(title(o.d))}</b><p>${esc(where(o.d))} · ${esc(fmtD(o.d.delay))}</p><div style="display:flex;gap:8px"><button class="btn pri" data-go="${esc(o.d.id)}">Ver en el mapa</button><button class="btn" data-unwatch>Dejar de seguir</button></div>`
+    : `<b>Mi tren · ${esc(watch.label)}</b><p>Ahora no aparece en circulación: puede haber terminado su recorrido o no haber salido todavía.</p><button class="btn" data-unwatch>Dejar de seguir</button>`;
+}
+
+// ---------- Ficha del tren ----------
+function renderDetail() {
+  const o = T.get(sel); if (!o) return;
+  const t = o.d, c = col(t);
+  const kind = t.k === 'c' ? 'Cercanías ' + nuc(t) + (t.line ? ' · línea ' + t.line : '') : 'Larga y media distancia';
+  const dTxt = t.delay == null ? (t.k === 'c' ? 'Sin dato' : '—') : fmtD(t.delay);
+  const dSub = t.delay == null ? 'Renfe no publica el retraso de este tren ahora mismo' : t.delay <= 5 ? 'Circula en hora' : 'de retraso acumulado';
+  let track = '';
+  if (t.k === 'l') {
+    track = `<div class="track">
+      <div class="stop"><i></i><div><b>${esc(stName(t.prev))}</b><small>Última estación</small></div></div>
+      <div class="rail"></div>
+      <div class="stop now"><i></i><div><b>${esc(stName(t.next))}</b><small>${t.eta ? 'Llegada prevista a las ' + esc(t.eta) : 'Próxima estación'}</small></div></div>
+    </div>`;
+  } else if (t.stop) {
+    track = `<div class="track"><div class="stop now"><i></i><div><b>${esc(stName(t.stop))}</b><small>${esc({S:'Parado en la estación',I:'Entrando en la estación',T:'Próxima estación'}[t.st] || 'Próxima estación')}</small></div></div></div>`;
+  }
+  const watching = watch?.id === t.id;
+  $('#detail').innerHTML = `
+    <button class="x" aria-label="Cerrar">✕</button>
+    <span class="badge" style="--c:${t.k === 'c' ? 'var(--cer)' : 'var(--ld)'}"><i></i>${esc(kind)}</span>
+    <h2>${esc(title(t))}</h2>
+    <p class="route">${esc(t.k === 'l' ? where(t) : 'Tren ' + t.num + ' de Cercanías')}</p>
+    <div class="delay" style="--c:${c}"><span class="num">${esc(dTxt)}</span><small>${esc(dSub)}</small></div>
+    ${track}
+    <div class="facts">
+      <div><small>Posición</small>${t.lat.toFixed(3)}, ${t.lon.toFixed(3)}</div>
+      <div><small>Accesible</small>${t.acc == null ? 'Sin dato' : t.acc ? 'Sí' : 'No'}</div>
+    </div>
+    <div class="acts">
+      <button class="btn pri" data-follow aria-pressed="${follow}">${follow ? 'Siguiendo en el mapa' : 'Seguir en el mapa'}</button>
+      <button class="btn" data-watch aria-pressed="${watching}">${watching ? 'Es mi tren · te avisaré si se retrasa' : 'Es mi tren: avísame si se retrasa'}</button>
+    </div>`;
+  $('#detail').hidden = false;
+}
+function select(id, fly = true) {
+  sel = id; follow = false;
+  const o = T.get(id); if (!o) return;
+  renderDetail();
+  if (fly && map && ready) map.flyTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 11 : 8.5), speed: 1.4, padding: SMALL ? {bottom: innerHeight*.45} : {left: 380, right: 360}});
+  if (SMALL) $('#panel').classList.remove('open');
+}
+function closeDetail() { sel = null; follow = false; $('#detail').hidden = true; }
+
+// ---------- Mi tren ----------
+function saveWatch() { try { watch ? localStorage.setItem('vagonia.watch', JSON.stringify(watch)) : localStorage.removeItem('vagonia.watch'); } catch {} }
+function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 4200); }
+function notify(m) {
+  toast(m);
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Vagonia', {body: m}); } catch {}
+}
+function checkWatch() {
+  if (!watch) return;
+  const o = T.get(watch.id); if (!o) return;
+  const d = o.d.delay;
+  if (d != null && watch.last != null && d >= watch.last + 5) notify(`${title(o.d)} acumula ahora ${fmtD(d)} de retraso (antes ${fmtD(watch.last)}).`);
+  if (d != null && (watch.last == null || d >= watch.last + 5 || d < watch.last)) { watch.last = d; saveWatch(); }
+}
+async function toggleWatch() {
+  const o = T.get(sel); if (!o) return;
+  if (watch?.id === o.d.id) { watch = null; saveWatch(); toast('Has dejado de seguir este tren.'); }
+  else {
+    watch = {id: o.d.id, label: title(o.d), last: o.d.delay ?? null}; saveWatch();
+    let ok = false;
+    try { if ('Notification' in window) ok = (Notification.permission === 'granted') || (await Notification.requestPermission()) === 'granted'; } catch {}
+    toast(ok ? 'Listo: te avisaremos si este tren suma 5 minutos más de retraso.' : 'Listo: verás el aviso aquí mientras tengas Vagonia abierta.');
+  }
+  renderDetail(); renderMine();
+}
+
+// ---------- Mapa ----------
+let map = null, ready = false;
+function initMap() {
+  if (!window.maplibregl) { $('#map').innerHTML = '<div id="mapFail">No se ha podido cargar el mapa. Revisa tu conexión y recarga la página.</div>'; return; }
+  map = new maplibregl.Map({
+    container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+    center: PLACES[0][1], zoom: PLACES[0][2], minZoom: 3.5, maxZoom: 16, attributionControl: false, dragRotate: false, pitchWithRotate: false,
+  });
+  map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Trenes: <a href="https://data.renfe.com" target="_blank">Renfe</a> · Vías: <a href="https://www.openrailwaymap.org" target="_blank">OpenRailwayMap</a>'}), 'bottom-right');
+  map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
+  map.on('dragstart', () => { if (follow) { follow = false; if (sel) renderDetail(); } });
+  map.on('load', () => {
+    const firstSym = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+    map.addSource('rails', {type: 'raster', tileSize: 256, maxzoom: 18,
+      tiles: ['a','b','c'].map(s => `https://${s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png`)});
+    map.addLayer({id: 'rails', type: 'raster', source: 'rails', paint: {'raster-opacity': ['interpolate',['linear'],['zoom'],4,.35,9,.55,13,.7], 'raster-saturation': -.25}}, firstSym);
+
+    // Flecha de dirección (se tiñe con el color del tren)
+    const s = 64, cv = document.createElement('canvas'); cv.width = cv.height = s;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.beginPath();
+    g.moveTo(s/2, 4); g.lineTo(s-12, s-14); g.lineTo(s/2, s-24); g.lineTo(12, s-14); g.closePath(); g.fill();
+    map.addImage('arrow', g.getImageData(0, 0, s, s), {sdf: true, pixelRatio: 2});
+
+    map.addSource('tr', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+    const R = (c, l) => ['interpolate',['linear'],['zoom'],4,['case',['==',['get','k'],'c'],c[0],l[0]],10,['case',['==',['get','k'],'c'],c[1],l[1]],14,['case',['==',['get','k'],'c'],c[2],l[2]]];
+    map.addLayer({id: 'tr-glow', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([6,14,22],[12,22,30]), 'circle-blur': 1, 'circle-opacity': .45}});
+    map.addLayer({id: 'tr-sel', type: 'circle', source: 'tr', filter: ['==',['get','s'],1], paint: {'circle-color': 'rgba(0,0,0,0)', 'circle-radius': R([12,18,24],[16,24,30]), 'circle-stroke-color': '#ff6a3d', 'circle-stroke-width': 2.5}});
+    map.addLayer({id: 'tr-core', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([2.2,4.5,7],[4,6.5,9]), 'circle-stroke-color': '#0a0c12', 'circle-stroke-width': 1.2}});
+    map.addLayer({id: 'tr-dir', type: 'symbol', source: 'tr', filter: ['has','b'], minzoom: 6.5,
+      layout: {'icon-image': 'arrow', 'icon-rotate': ['get','b'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        'icon-size': ['interpolate',['linear'],['zoom'],6.5,.55,12,.9], 'icon-offset': [0,-24]},
+      paint: {'icon-color': ['get','c'], 'icon-opacity': .9}});
+
+    const pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 14});
+    for (const L of ['tr-core','tr-glow']) {
+      map.on('mouseenter', L, e => {
+        map.getCanvas().style.cursor = 'pointer';
+        const o = T.get(e.features[0].properties.id); if (!o) return;
+        pop.setLngLat(e.lngLat).setHTML(`<b>${esc(title(o.d))}</b><br><span style="color:#8d95a9">${esc(where(o.d))}</span>`).addTo(map);
+      });
+      map.on('mouseleave', L, () => { map.getCanvas().style.cursor = ''; pop.remove(); });
+      map.on('click', L, e => { e.preventDefault(); pop.remove(); select(e.features[0].properties.id, false); });
+    }
+    ready = true;
+    requestAnimationFrame(frame);
+  });
+}
+let lastDraw = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!ready || now - lastDraw < 40 || document.hidden) return;
+  lastDraw = now;
+  const fs = [];
+  for (const o of T.values()) {
+    if (!visible(o.d)) continue;
+    const p = pos(o, now);
+    const props = {id: o.d.id, k: o.d.k, c: col(o.d), s: o.d.id === sel ? 1 : 0};
+    if (o.b != null) props.b = o.b;
+    fs.push({type: 'Feature', geometry: {type: 'Point', coordinates: p}, properties: props});
+    if (follow && o.d.id === sel) map.jumpTo({center: p});
+  }
+  map.getSource('tr')?.setData({type: 'FeatureCollection', features: fs});
+}
+
+// ---------- Reloj de estado ----------
+function tick() {
+  const l = $('#live'), a = $('#age');
+  if (!data) return;
+  const s = Math.round((Date.now() - lastOk) / 1000);
+  l.classList.toggle('off', sampleMode || failing);
+  a.textContent = sampleMode ? 'Vista previa · datos de muestra'
+    : failing ? 'Reconectando… última actualización hace ' + s + ' s'
+    : 'En directo · actualizado hace ' + (s < 2 ? 'un momento' : s + ' s');
+}
+
+// ---------- Eventos ----------
+$('#places').innerHTML = PLACES.map((p, i) => `<button data-p="${i}">${esc(p[0])}</button>`).join('');
+$('#places').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]'); if (!b || !map) return;
+  const p = PLACES[+b.dataset.p]; follow = false;
+  map.flyTo({center: p[1], zoom: p[2], speed: 1.3});
+});
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  F.k = b.dataset.k;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderLists();
+}));
+$('#late').addEventListener('change', e => { F.late = e.target.checked; renderLists(); });
+$('#q').addEventListener('input', e => { F.q = e.target.value.trim(); renderLists(); });
+$('#q').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const first = $('#rows button'); if (first) select(first.dataset.id);
+});
+$('#panel').addEventListener('click', e => {
+  const r = e.target.closest('#rows button'); if (r) return select(r.dataset.id);
+  const g = e.target.closest('[data-go]'); if (g) return select(g.dataset.go);
+  if (e.target.closest('[data-unwatch]')) { watch = null; saveWatch(); renderMine(); if (sel) renderDetail(); }
+});
+$('#grip').addEventListener('click', () => $('#panel').classList.toggle('open'));
+$('#detail').addEventListener('click', e => {
+  if (e.target.closest('.x')) return closeDetail();
+  if (e.target.closest('[data-follow]')) {
+    follow = !follow;
+    if (follow && map) { const o = T.get(sel); if (o) map.easeTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 12 : 9)}); }
+    return renderDetail();
+  }
+  if (e.target.closest('[data-watch]')) toggleWatch();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && sel) closeDetail(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+initMap();
+load();
+loadStations();
+setInterval(() => { if (!document.hidden) load(); }, POLL);
+setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>
