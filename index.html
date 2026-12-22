@@ -332,10 +332,15 @@ function ingest(j) {
     const last = o.h[o.h.length - 1];
     if (far) { o.h = []; o.v = null; }
     else if (ts - last.ts >= 8) {
-      const v = km(last.p, to) / ((ts - last.ts) / 3600);
-      if (v <= 380) o.v = o.v == null ? v : o.v * .4 + v * .6;
+      const dk = km(last.p, to);
+      // Si la posición no ha cambiado, esperamos a tener un minuto de datos antes de darlo por parado
+      if (dk > .02 || ts - last.ts >= 60) {
+        const v = dk / ((ts - last.ts) / 3600);
+        if (v <= 380) o.v = o.v == null ? v : o.v * .4 + v * .6;
+        o.h.push({p:to, ts});
+      }
     }
-    if (!o.h.length || ts !== o.h[o.h.length - 1].ts) o.h.push({p:to, ts});
+    if (!o.h.length) o.h.push({p:to, ts});
     if (o.h.length > 24) o.h.shift();
     Object.assign(o, {d, from: far ? to : from, to, t0:now, dur: sampleMode ? 1 : POLL*1.05, b: moved ? brg(from, to) : o.b});
   }
