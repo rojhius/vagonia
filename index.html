@@ -57,6 +57,8 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .stat.hero{grid-column:1/-1;display:flex;align-items:baseline;gap:12px}
 .stat.hero .num{font-size:52px;letter-spacing:-.03em}
 .sub{margin:10px 2px 0;color:var(--mute);font-size:13px}
+.fast{display:flex;align-items:center;gap:14px;width:100%;margin:10px 0 0;padding:14px;border-radius:14px;border:1px solid rgba(255,106,61,.3);background:linear-gradient(120deg,rgba(255,106,61,.16),rgba(255,106,61,.03));text-align:left}
+.fast .num{font-size:30px;font-weight:700;color:#ffb59c;line-height:1}.fast small{display:block;color:var(--mute);font-size:12px}.fast b{font-weight:600;font-size:14px}
 </style>
 <aside id="panel" class="glass">
   <button id="grip" class="grip" aria-label="Ampliar o reducir el panel"></button>
@@ -75,6 +77,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
       <div class="stat"><span class="num" id="sP">—</span><small>puntuales (≤ 5 min)</small></div>
       <div class="stat"><span class="num" id="sD">—</span><small>retraso medio</small></div>
     </section>
+    <button class="fast" id="fast" hidden></button>
     <p class="sub" id="night" hidden>De madrugada circulan muy pocos trenes: vuelve a partir de las 6:00 para ver el mapa lleno.</p>
 
 <style>
@@ -188,6 +191,43 @@ details[open] summary::after{content:"–"}
   .maplibregl-ctrl-bottom-right{bottom:44vh}
 }
 </style>
+<style>
+#intro{position:fixed;inset:0;z-index:20;display:grid;place-content:center;text-align:center;background:#07090f;pointer-events:none;animation:introOut 1.1s ease 1.9s forwards}
+#intro b{font:700 clamp(52px,11vw,120px)/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.04em;background:linear-gradient(90deg,#fff 0%,#fff 40%,#ff6a3d 50%,#fff 60%,#fff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 1.8s ease .2s both}
+#intro small{display:block;margin-top:14px;color:var(--mute);font-size:15px;animation:up .8s ease .5s both}
+@keyframes sheen{from{background-position:100% 0;opacity:0;transform:translateY(12px)}30%{opacity:1;transform:none}to{background-position:0 0}}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@keyframes introOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}}
+#panel,#places{animation:enter .9s cubic-bezier(.2,.8,.2,1) 2.3s both}
+@keyframes enter{from{opacity:0;transform:translateY(14px)}}
+.cine-btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc)!important;border-color:var(--acc)!important;color:#0a0c12;font-weight:700!important}
+#cine{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
+body.cine #cine{display:block}
+body.cine #panel,body.cine #places,body.cine #detail,body.cine .maplibregl-ctrl-bottom-right{opacity:0;pointer-events:none;transition:opacity .5s}
+#cine::before{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(transparent,rgba(5,7,12,.92))}
+#cine::after{content:"";position:absolute;inset:0 0 auto 0;height:18%;background:linear-gradient(rgba(5,7,12,.7),transparent)}
+.lt{position:absolute;left:clamp(20px,5vw,64px);right:clamp(20px,5vw,64px);bottom:clamp(28px,7vh,72px);z-index:1}
+.lt .k{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#c9cfdb;letter-spacing:.02em}
+.lt .k i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.lt h2{margin:8px 0 4px;font-size:clamp(40px,7vw,84px);line-height:1;letter-spacing:-.03em}
+.lt p{margin:0;font-size:clamp(16px,2vw,21px);color:#d7dce6}
+.lt .m{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:22px}
+.lt .m div small{display:block;color:var(--mute);font-size:12.5px}
+.lt .m .num{font-size:clamp(24px,3.2vw,38px);font-weight:700}
+.bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);width:0;z-index:2}
+.bar.run{animation:bar 16s linear forwards}@keyframes bar{to{width:100%}}
+.ctop{position:absolute;top:22px;left:clamp(20px,5vw,64px);right:clamp(20px,5vw,64px);display:flex;justify-content:space-between;align-items:center;z-index:1}
+.ctop b{font:700 22px "Space Grotesk",Inter,sans-serif}.ctop b i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:10px;vertical-align:middle;animation:ping 1.6s infinite}
+.ctop button{pointer-events:auto;border:1px solid rgba(255,255,255,.2);background:rgba(10,12,18,.5);backdrop-filter:blur(10px);border-radius:999px;padding:10px 18px;font-weight:600;min-height:44px}
+.lt h2,.lt p,.lt .m{animation:up .7s ease both}
+</style>
+<div id="intro" aria-hidden="true"><div><b>Vagonia</b><small>Todos los trenes de España, en directo</small></div></div>
+<div id="cine" aria-live="polite">
+  <div class="ctop"><b><i></i>Modo cine</b><button id="cineX">Salir · Esc</button></div>
+  <div class="lt" id="lt"></div>
+  <div class="bar" id="bar"></div>
+</div>
 <nav id="places" aria-label="Ir a"></nav>
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
@@ -228,6 +268,7 @@ try { watch = JSON.parse(localStorage.getItem('vagonia.watch') || 'null'); } cat
 const st = c => (c && (stations[c]?.[0] || SST[c])) || null;
 const stName = c => st(c) || (c ? 'Estación ' + c : '—');
 const col = t => t.delay == null ? (t.k === 'c' ? '#5cc8ff' : '#c4cad8') : t.delay <= 5 ? '#3ddc97' : t.delay <= 15 ? '#ffb020' : '#ff4d5e';
+const fmtV = v => v == null ? 'Calculando…' : v < 4 ? 'Parado' : Math.round(v) + ' km/h';
 const fmtD = d => d == null ? '—' : d <= 0 ? 'Puntual' : '+' + d + ' min';
 const nuc = t => { let best = null, bd = 1e9; for (const [n,a,o] of NUC) { const d = (a-t.lat)**2 + ((o-t.lon)*Math.cos(t.lat*Math.PI/180))**2; if (d < bd) { bd = d; best = n; } } return best; };
 const title = t => t.k === 'c' ? (t.line || 'Cercanías') + ' · ' + t.num : 'Tren ' + t.num;
@@ -271,16 +312,30 @@ function pos(o, now) {
   const p = Math.min(1, Math.max(0, (now - o.t0) / o.dur));
   return [o.from[0] + (o.to[0]-o.from[0])*p, o.from[1] + (o.to[1]-o.from[1])*p];
 }
+function km(a, b) {
+  const R = 6371, r = Math.PI / 180, dLa = (b[1]-a[1])*r, dLo = (b[0]-a[0])*r;
+  const x = Math.sin(dLa/2)**2 + Math.cos(a[1]*r) * Math.cos(b[1]*r) * Math.sin(dLo/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
 function ingest(j) {
   data = j;
   const now = performance.now(), ids = new Set();
   for (const d of j.trains) {
     ids.add(d.id);
-    const to = [d.lon, d.lat], o = T.get(d.id);
-    if (!o) { T.set(d.id, {d, from:to, to, t0:now, dur:1, b:null}); continue; }
+    const to = [d.lon, d.lat], o = T.get(d.id), ts = d.ts || Date.now() / 1000;
+    if (!o) { T.set(d.id, {d, from:to, to, t0:now, dur:1, b:null, h:[{p:to, ts}], v:null}); continue; }
     const from = pos(o, now);
     const far = Math.abs(from[0]-to[0]) + Math.abs(from[1]-to[1]) > 0.4; // >~40 km: salto, no animar
     const moved = Math.abs(from[0]-to[0]) + Math.abs(from[1]-to[1]) > 0.0003;
+    // Velocidad real a partir de dos posiciones informadas por Renfe
+    const last = o.h[o.h.length - 1];
+    if (far) { o.h = []; o.v = null; }
+    else if (ts - last.ts >= 8) {
+      const v = km(last.p, to) / ((ts - last.ts) / 3600);
+      if (v <= 380) o.v = o.v == null ? v : o.v * .4 + v * .6;
+    }
+    if (!o.h.length || ts !== o.h[o.h.length - 1].ts) o.h.push({p:to, ts});
+    if (o.h.length > 24) o.h.shift();
     Object.assign(o, {d, from: far ? to : from, to, t0:now, dur: sampleMode ? 1 : POLL*1.05, b: moved ? brg(from, to) : o.b});
   }
   for (const id of T.keys()) if (!ids.has(id)) T.delete(id);
@@ -299,6 +354,11 @@ function renderStats() {
   $('#sL').textContent = data.ok.l ? l.length : '—';
   $('#sP').textContent = withD.length ? Math.round(100 * withD.filter(t => t.delay <= 5).length / withD.length) + '%' : '—';
   $('#sD').textContent = withD.length ? Math.round(withD.reduce((s,t) => s + Math.max(0,t.delay), 0) / withD.length) + ' min' : '—';
+  let best = null;
+  for (const o of T.values()) if (o.v != null && o.v >= 4 && (!best || o.v > best.v)) best = o;
+  const f = $('#fast');
+  f.hidden = !best;
+  if (best) { f.dataset.id = best.d.id; f.innerHTML = `<span class="num">${Math.round(best.v)}<small style="display:inline;font-size:13px"> km/h</small></span><span><small>El tren más rápido ahora</small><b>${esc(title(best.d))}</b><small>${esc(where(best.d))}</small></span>`; }
   const h = new Date().getHours();
   $('#night').hidden = !(all.length < 80 && (h < 6 || sampleMode));
   const b = $('#banner');
@@ -364,7 +424,7 @@ function renderDetail() {
     <div class="delay" style="--c:${c}"><span class="num">${esc(dTxt)}</span><small>${esc(dSub)}</small></div>
     ${track}
     <div class="facts">
-      <div><small>Posición</small>${t.lat.toFixed(3)}, ${t.lon.toFixed(3)}</div>
+      <div><small>Velocidad</small><b class="num" style="font-size:20px">${esc(fmtV(o.v))}</b></div>
       <div><small>Accesible</small>${t.acc == null ? 'Sin dato' : t.acc ? 'Sí' : 'No'}</div>
     </div>
     <div class="acts">
@@ -414,13 +474,26 @@ function initMap() {
   if (!window.maplibregl) { $('#map').innerHTML = '<div id="mapFail">No se ha podido cargar el mapa. Revisa tu conexión y recarga la página.</div>'; return; }
   map = new maplibregl.Map({
     container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-    center: PLACES[0][1], zoom: PLACES[0][2], minZoom: 3.5, maxZoom: 16, attributionControl: false, dragRotate: false, pitchWithRotate: false,
+    center: [-6.5, 38.5], zoom: 2.6, pitch: 0, bearing: 0, minZoom: 2, maxZoom: 17, maxPitch: 70, attributionControl: false,
   });
   map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Trenes: <a href="https://data.renfe.com" target="_blank">Renfe</a> · Vías: <a href="https://www.openrailwaymap.org" target="_blank">OpenRailwayMap</a>'}), 'bottom-right');
-  map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
-  map.on('dragstart', () => { if (follow) { follow = false; if (sel) renderDetail(); } });
+  map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
+  map.on('dragstart', () => { if (cine.on) stopCine(); if (follow) { follow = false; if (sel) renderDetail(); } });
+  map.on('wheel', () => { if (cine.on) stopCine(); });
   map.on('load', () => {
+    themeMap();
     const firstSym = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+    // Edificios en 3D al acercarse
+    const bl = map.getStyle().layers.find(l => l['source-layer'] === 'building');
+    if (bl) {
+      try {
+        map.addLayer({id: 'b3d', type: 'fill-extrusion', source: bl.source, 'source-layer': 'building', minzoom: 12.5,
+          paint: {'fill-extrusion-color': ['interpolate',['linear'],['zoom'],13,'#10141d',16,'#1a2030'],
+            'fill-extrusion-height': ['interpolate',['linear'],['zoom'],12.5,0,13.5,['coalesce',['get','render_height'],['get','height'],10]],
+            'fill-extrusion-base': ['coalesce',['get','render_min_height'],0], 'fill-extrusion-opacity': .9}}, firstSym);
+        map.setLayoutProperty(bl.id, 'visibility', 'none');
+      } catch {}
+    }
     map.addSource('rails', {type: 'raster', tileSize: 256, maxzoom: 18,
       tiles: ['a','b','c'].map(s => `https://${s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png`)});
     map.addLayer({id: 'rails', type: 'raster', source: 'rails', paint: {'raster-opacity': ['interpolate',['linear'],['zoom'],4,.2,8,.32,12,.55,15,.7], 'raster-saturation': -.55, 'raster-brightness-max': .8}}, firstSym);
@@ -430,6 +503,14 @@ function initMap() {
     const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.beginPath();
     g.moveTo(s/2, 4); g.lineTo(s-12, s-14); g.lineTo(s/2, s-24); g.lineTo(12, s-14); g.closePath(); g.fill();
     map.addImage('arrow', g.getImageData(0, 0, s, s), {sdf: true, pixelRatio: 2});
+
+    // Estelas de luz
+    map.addSource('trail', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+    const W = (a, b, c) => ['interpolate',['linear'],['zoom'],4,a,10,b,15,c];
+    map.addLayer({id: 'trail-glow', type: 'line', source: 'trail', layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': ['get','c'], 'line-width': W(5,10,18), 'line-blur': W(4,8,14), 'line-opacity': ['*', ['get','o'], .45]}});
+    map.addLayer({id: 'trail', type: 'line', source: 'trail', layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': ['get','c'], 'line-width': W(1.4,2.6,4.5), 'line-opacity': ['get','o']}});
 
     map.addSource('tr', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
     const R = (c, l) => ['interpolate',['linear'],['zoom'],4,['case',['==',['get','k'],'c'],c[0],l[0]],10,['case',['==',['get','k'],'c'],c[1],l[1]],14,['case',['==',['get','k'],'c'],c[2],l[2]]];
@@ -453,9 +534,72 @@ function initMap() {
     }
     ready = true;
     requestAnimationFrame(frame);
+    // Entrada: desde lejos hasta España, con la cámara inclinada
+    setTimeout(() => map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 4200, curve: 1.3, essential: true}), 1500);
   });
 }
-let lastDraw = 0;
+// Colores propios sobre el mapa base
+function themeMap() {
+  const set = (id, k, v) => { try { map.setPaintProperty(id, k, v); } catch {} };
+  for (const l of map.getStyle().layers) {
+    const id = l.id;
+    if (l.type === 'background') set(id, 'background-color', '#07090f');
+    else if (l.type === 'fill' && /water/.test(id)) set(id, 'fill-color', '#0a1220');
+    else if (l.type === 'fill' && /landcover|landuse|park|wood|grass/.test(id)) { set(id, 'fill-color', '#0c1017'); set(id, 'fill-opacity', .6); }
+    else if (l.type === 'line' && /water|river/.test(id)) set(id, 'line-color', '#0f1a2c');
+    else if (l.type === 'line' && /road|highway|tunnel|bridge|street|path|rail/.test(id)) { set(id, 'line-color', '#1a2030'); set(id, 'line-opacity', .7); }
+    else if (l.type === 'line' && /boundary|admin/.test(id)) set(id, 'line-color', '#2b3346');
+    else if (l.type === 'symbol') { set(id, 'text-color', /place_(city|capital|country)|country/.test(id) ? '#aab2c4' : '#6f788c'); set(id, 'text-halo-color', '#07090f'); set(id, 'text-halo-width', 1.4); }
+  }
+}
+
+// ---------- Modo cine ----------
+const cine = {on: false, id: null, follow: false, timer: null, seen: new Set()};
+function startCine() {
+  if (!map || !ready || !T.size) return toast('Todavía no hay trenes cargados.');
+  cine.on = true; document.body.classList.add('cine'); closeDetail();
+  if (SMALL) $('#panel').classList.remove('open');
+  nextShot();
+}
+function stopCine() {
+  if (!cine.on) return;
+  cine.on = false; cine.follow = false; clearTimeout(cine.timer);
+  document.body.classList.remove('cine');
+  map.easeTo({pitch: SMALL ? 25 : 38, duration: 1200});
+}
+function pickTrain() {
+  let best = null, bs = -1;
+  for (const o of T.values()) {
+    if (cine.seen.has(o.d.id)) continue;
+    const sc = (o.v || 0) + (o.d.k === 'l' ? 70 : 0) + ((o.d.delay ?? 0) > 15 ? 25 : 0) + (o.b != null ? 20 : 0) + Math.random() * 80;
+    if (sc > bs) { bs = sc; best = o; }
+  }
+  if (!best && cine.seen.size) { cine.seen.clear(); return pickTrain(); }
+  return best;
+}
+function shotHTML(o) {
+  const t = o.d, c = col(t);
+  const kind = t.k === 'c' ? 'Cercanías ' + nuc(t) + (t.line ? ' · ' + t.line : '') : 'Larga y media distancia';
+  const route = t.k === 'l' ? where(t) : (st(t.stop) ? ({S:'Parado en ',I:'Llegando a ',T:'Hacia '}[t.st] || 'Hacia ') + st(t.stop) : 'Cercanías ' + nuc(t));
+  const m = [['Velocidad', fmtV(o.v)], ['Retraso', t.delay == null ? 'Sin dato' : fmtD(t.delay)]];
+  if (t.k === 'l' && t.next) m.push(['Próxima parada', stName(t.next) + (t.eta ? ' · ' + t.eta : '')]);
+  return `<span class="k" style="--c:${c}"><i></i>${esc(kind)}</span><h2>${esc(title(t))}</h2><p>${esc(route)}</p>
+    <div class="m">${m.map(([a, b]) => `<div><small>${esc(a)}</small><span class="num" ${a === 'Retraso' ? `style="color:${c}"` : ''}>${esc(b)}</span></div>`).join('')}</div>`;
+}
+function nextShot() {
+  if (!cine.on) return;
+  clearTimeout(cine.timer);
+  const o = pickTrain(); if (!o) return stopCine();
+  cine.id = o.d.id; cine.follow = false; cine.seen.add(o.d.id);
+  $('#lt').innerHTML = shotHTML(o);
+  const bar = $('#bar'); bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run');
+  const b = o.b != null ? o.b : Math.random() * 360;
+  map.flyTo({center: pos(o, performance.now()), zoom: o.d.k === 'l' ? 11.8 : 13.6, pitch: 64, bearing: b - 25, duration: 5200, curve: 1.6, essential: true});
+  map.once('moveend', () => { if (cine.on && cine.id === o.d.id) cine.follow = true; });
+  cine.timer = setTimeout(nextShot, 16000);
+}
+
+let lastDraw = 0, lastTrail = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!ready || now - lastDraw < 40 || document.hidden) return;
@@ -468,12 +612,33 @@ function frame(now) {
     if (o.b != null) props.b = o.b;
     fs.push({type: 'Feature', geometry: {type: 'Point', coordinates: p}, properties: props});
     if (follow && o.d.id === sel) map.jumpTo({center: p});
+    if (cine.on && cine.follow && o.d.id === cine.id) map.jumpTo({center: p, bearing: map.getBearing() + .05});
   }
   map.getSource('tr')?.setData({type: 'FeatureCollection', features: fs});
+  if (now - lastTrail > 200) {
+    lastTrail = now;
+    const ls = [];
+    for (const o of T.values()) {
+      if (!visible(o.d) || o.h.length < 1) continue;
+      const pts = o.h.map(x => x.p);
+      pts.push(pos(o, now));
+      const n = pts.length - 1, c = col(o.d);
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (Math.abs(a[0]-b[0]) + Math.abs(a[1]-b[1]) < 1e-5) continue;
+        ls.push({type: 'Feature', geometry: {type: 'LineString', coordinates: [a, b]}, properties: {c, o: .06 + .74 * ((i + 1) / n) ** 1.6}});
+      }
+    }
+    map.getSource('trail')?.setData({type: 'FeatureCollection', features: ls});
+  }
 }
 
 // ---------- Reloj de estado ----------
 function tick() {
+  if (cine.on && cine.id && T.has(cine.id)) {
+    const o = T.get(cine.id), nums = document.querySelectorAll('#lt .m .num');
+    if (nums[0]) nums[0].textContent = fmtV(o.v);
+  }
   const l = $('#live'), a = $('#age');
   if (!data) return;
   const s = Math.round((Date.now() - lastOk) / 1000);
@@ -484,8 +649,9 @@ function tick() {
 }
 
 // ---------- Eventos ----------
-$('#places').innerHTML = PLACES.map((p, i) => `<button data-p="${i}">${esc(p[0])}</button>`).join('');
+$('#places').innerHTML = `<button class="cine-btn" id="cineBtn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Modo cine</button>` + PLACES.map((p, i) => `<button data-p="${i}">${esc(p[0])}</button>`).join('');
 $('#places').addEventListener('click', e => {
+  if (e.target.closest('#cineBtn')) return startCine();
   const b = e.target.closest('button[data-p]'); if (!b || !map) return;
   const p = PLACES[+b.dataset.p]; follow = false;
   map.flyTo({center: p[1], zoom: p[2], speed: 1.3});
@@ -503,6 +669,7 @@ $('#q').addEventListener('keydown', e => {
 });
 $('#panel').addEventListener('click', e => {
   const r = e.target.closest('#rows button'); if (r) return select(r.dataset.id);
+  const fb = e.target.closest('#fast'); if (fb) return select(fb.dataset.id);
   const g = e.target.closest('[data-go]'); if (g) return select(g.dataset.go);
   if (e.target.closest('[data-unwatch]')) { watch = null; saveWatch(); renderMine(); if (sel) renderDetail(); }
 });
@@ -516,7 +683,8 @@ $('#detail').addEventListener('click', e => {
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
 });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sel) closeDetail(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cine.on) stopCine(); else if (sel) closeDetail(); });
+$('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
 initMap();
