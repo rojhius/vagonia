@@ -58,6 +58,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .stat.hero .num{font-size:52px;letter-spacing:-.03em}
 .sub{margin:10px 2px 0;color:var(--mute);font-size:13px}
 .fast{display:flex;align-items:center;gap:14px;width:100%;margin:10px 0 0;padding:14px;border-radius:14px;border:1px solid rgba(255,106,61,.3);background:linear-gradient(120deg,rgba(255,106,61,.16),rgba(255,106,61,.03));text-align:left}
+.fast[hidden]{display:none}
 .fast .num{font-size:30px;font-weight:700;color:#ffb59c;line-height:1}.fast small{display:block;color:var(--mute);font-size:12px}.fast b{font-weight:600;font-size:14px}
 </style>
 <aside id="panel" class="glass">
@@ -496,7 +497,7 @@ function initMap() {
     }
     map.addSource('rails', {type: 'raster', tileSize: 256, maxzoom: 18,
       tiles: ['a','b','c'].map(s => `https://${s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png`)});
-    map.addLayer({id: 'rails', type: 'raster', source: 'rails', paint: {'raster-opacity': ['interpolate',['linear'],['zoom'],4,.2,8,.32,12,.55,15,.7], 'raster-saturation': -.55, 'raster-brightness-max': .8}}, firstSym);
+    map.addLayer({id: 'rails', type: 'raster', source: 'rails', paint: {'raster-opacity': ['interpolate',['linear'],['zoom'],4,.12,8,.22,12,.45,15,.6], 'raster-saturation': -.55, 'raster-brightness-max': .8}}, firstSym);
 
     // Flecha de dirección (se tiñe con el color del tren)
     const s = 64, cv = document.createElement('canvas'); cv.width = cv.height = s;
