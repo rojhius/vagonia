@@ -423,7 +423,7 @@ function initMap() {
     const firstSym = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
     map.addSource('rails', {type: 'raster', tileSize: 256, maxzoom: 18,
       tiles: ['a','b','c'].map(s => `https://${s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png`)});
-    map.addLayer({id: 'rails', type: 'raster', source: 'rails', paint: {'raster-opacity': ['interpolate',['linear'],['zoom'],4,.35,9,.55,13,.7], 'raster-saturation': -.25}}, firstSym);
+    map.addLayer({id: 'rails', type: 'raster', source: 'rails', paint: {'raster-opacity': ['interpolate',['linear'],['zoom'],4,.2,8,.32,12,.55,15,.7], 'raster-saturation': -.55, 'raster-brightness-max': .8}}, firstSym);
 
     // Flecha de dirección (se tiñe con el color del tren)
     const s = 64, cv = document.createElement('canvas'); cv.width = cv.height = s;
