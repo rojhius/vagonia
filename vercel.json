@@ -1,3 +1,48 @@
 {
-  "git": { "deploymentEnabled": { "data": false } }
+  "git": {
+    "deploymentEnabled": {
+      "data": false
+    }
+  },
+  "headers": [
+    {
+      "source": "/api/trenes",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://jordiespel.com"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET"
+        }
+      ]
+    },
+    {
+      "source": "/api/estaciones",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://jordiespel.com"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET"
+        }
+      ]
+    },
+    {
+      "source": "/api/recorrido",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://jordiespel.com"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET"
+        }
+      ]
+    }
+  ]
 }
