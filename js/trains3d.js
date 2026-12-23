@@ -87,7 +87,7 @@ function merge(list) {
   return m;
 }
 
-function buildModels() {
+export function buildModels() {
   const M = {};
   // Alta velocidad / larga distancia: coche de 25 m, morro largo
   const ld = {L: 25, W: 2.95, floor: .9, H: 4.0, r: .75, noseLen: 10, bands: [[2.3, 3.05]], stripe: [1.7, 2.0]};
