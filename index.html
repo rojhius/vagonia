@@ -879,9 +879,12 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cine.on) 
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
-initMap();
 load();
 loadStations();
+try { initMap(); } catch (e) {
+  map = null;
+  $('#map').innerHTML = '<div id="mapFail">Tu navegador no puede dibujar el mapa en 3D (necesita WebGL activado).<br>Prueba con Chrome, Edge, Firefox o Safari actualizados. Los datos de los trenes siguen disponibles en Retrasos y en el buscador.</div>';
+}
 setInterval(() => { if (!document.hidden) load(); }, POLL);
 setInterval(tick, 1000);
 }
