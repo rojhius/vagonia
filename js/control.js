@@ -1,0 +1,12 @@
+/* Control centre: aggregate observed source records, never infer delay from missing values. */
+(()=>{
+ const zones=[['Madrid',40.42,-3.70],['Barcelona',41.39,2.17],['Valencia',39.47,-.38],['Sevilla',37.39,-5.98],['Málaga',36.72,-4.42],['Cádiz',36.53,-6.20],['Bilbao',43.26,-2.93],['San Sebastián',43.32,-1.98],['Santander',43.46,-3.81],['Asturias',43.4,-5.8],['Murcia/Alicante',38.1,-.9],['Zaragoza',41.65,-.89],['Galicia',42.93,-8.25],['Valladolid',41.65,-4.73],['Salamanca',40.98,-5.66],['Extremadura',39,-6.2],['Granada',37.18,-3.6],['Almería',36.84,-2.46],['Castellón',39.98,-.05],['Albacete',38.99,-1.86],['Ciudad Real',38.99,-3.93],['Jaén',37.78,-3.78],['Lleida',41.62,.63],['León',42.6,-5.57],['Burgos',42.34,-3.7],['Tarragona',41.12,1.25],['Pamplona',42.82,-1.65],['Teruel',40.35,-1.1],['Huelva',37.26,-6.94]];
+ function zone(t){let best='Sin zona',min=Infinity;for(const [n,lat,lon] of zones){const dd=(lat-t.lat)**2+((lon-t.lon)*Math.cos(t.lat*Math.PI/180))**2;if(dd<min){min=dd;best=n;}}return min>3.0?'Otras zonas':best;}
+ function metrics(trains){const withD=trains.filter(t=>Number.isFinite(t.delay));return {count:trains.length,c:trains.filter(t=>t.k==='c').length,l:trains.filter(t=>t.k==='l').length,known:withD.length,late:withD.filter(t=>t.delay>5).length,avg:withD.length?withD.reduce((n,t)=>n+Math.max(0,t.delay),0)/withD.length:null,pct:withD.length?Math.round(100*withD.filter(t=>t.delay<=5).length/withD.length):null};}
+ function groups(trains){const m=new Map();for(const t of trains){const key=zone(t);if(!m.has(key))m.set(key,[]);m.get(key).push(t);}return [...m].map(([name,v])=>({name,...metrics(v)})).sort((a,b)=>b.count-a.count);}
+ function cells(trains){const m=new Map();for(const t of trains){if(!Number.isFinite(t.lat)||!Number.isFinite(t.lon)||t.lat<26||t.lat>47||t.lon<-19||t.lon>8)continue;const y=Math.floor(t.lat*2),x=Math.floor(t.lon*2),key=x+'|'+y;m.set(key,(m.get(key)||0)+1);}return [...m].map(([key,n])=>({x:+key.split('|')[0]/2+.25,y:+key.split('|')[1]/2+.25,n}));}
+ function history(snaps,filter='all'){
+  return (snaps||[]).flatMap(s=>{if(!Number.isFinite(s.t)||!Array.isArray(s.c))return [];const rows=s.c.filter(x=>Array.isArray(x)&&x.length>=4).map(x=>({k:String(x[0])[0],lon:x[1]/1e4,lat:x[2]/1e4,delay:x[3]===-999?null:x[3]})).filter(t=>filter==='all'||zone(t)===filter),m=metrics(rows);return [{t:s.t,...m}];});
+ }
+ globalThis.VgControl={zones,zone,metrics,groups,cells,history};
+})();

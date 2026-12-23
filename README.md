@@ -41,3 +41,11 @@ npm test
 - Trazado de las vías a escala de país: [OpenRailwayMap](https://www.openrailwaymap.org).
 
 Vagonia no es una aplicación oficial de Renfe.
+
+## Mejora premium
+- Mapa 2D independiente de WebGL (CARTO/OpenStreetMap), satélite general NASA GIBS Blue Marble y relieve regional Mapzen Terrain Tiles, con alternativa automática si el mapa 3D no carga. Las maquetas de cerca conservan el modo urbano original.
+- Recorrido: /api/recorrido combina la hora publicada de GTFS-RT y horario estático GTFS oficial cuando puede vincular el viaje inequívocamente. Si falta el horario o la geometría, exhibe solo las paradas comunicadas y un trazado esquemático claramente identificado. No se inventan horarios ni vías. Renfe Data, CC BY 4.0: https://data.renfe.com/dataset/horarios-cercanias y https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia.
+- Posiciones fuera de España, antiguas y timestamps futuros se descartan; los saltos de GPS se ponen en cuarentena hasta confirmar un nuevo anclaje. Velocidad estimada, basada en dos observaciones; los resultados incoherentes no se muestran. Las tasas de puntualidad y retraso del encabezado corresponden a LD/MD con retraso informado, no a toda la flota.
+- Cartografía: © OpenStreetMap/CARTO; NASA Earthdata GIBS Blue Marble Next Generation (imagen histórica de baja resolución, no satélite en directo); Terrain Tiles, Mapzen, https://registry.opendata.aws/terrain-tiles/ y créditos https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
+- Maquetas diferenciadas según serie oficial publicada o categoría confirmada por horario: familia AVE, Avant, Alvia y Regional, Cercanías y LD/MD genéricos si no consta la familia. Son representaciones, no composiciones verificadas. Referencia de las series: https://grupo.renfe.com/es/es/conoce-renfe/nuestros-trenes
+- Centro de control: recuento, mapa de densidad de posiciones, retrasos informados y calidad de fuentes; evolución por zona aproximada calculada a partir de las capturas históricas existentes. Nunca se rellena un dato ausente.

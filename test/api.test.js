@@ -32,8 +32,8 @@ test('normaliza Cercanías: posición, línea, estado, retraso y descarta datos 
   const c = o.trains.filter(t => t.k === 'c');
   assert.equal(c.length, 2);
   assert.deepEqual(
-    { ...c[0], ts: undefined },
-    { id: 'c22132', k: 'c', line: 'C1', num: '22132', lat: 43.36655, lon: -5.854991, st: 'S', stop: '15211', delay: null, ts: undefined, eta: null, etaTs: null, pl: '1' });
+    { ...c[0], ts: undefined, trip: undefined, updates: undefined },
+    { id: 'c22132', k: 'c', line: 'C1', num: '22132', lat: 43.36655, lon: -5.854991, st: 'S', stop: '15211', delay: null, ts: undefined, trip: undefined, updates: undefined, eta: null, etaTs: null, pl: '1' });
   assert.equal(c[1].line, 'C8b');
   assert.equal(c[1].st, 'T');
   assert.equal(c[1].delay, 7, 'delay en segundos → minutos');
