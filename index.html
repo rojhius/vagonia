@@ -124,6 +124,8 @@ body.fs #fsBtn{display:none}
     <label class="chip tog"><input type="checkbox" id="late">Solo con retraso</label>
     <button class="chip" id="mineChip" hidden></button>
     <button class="chip fast" id="fast" hidden></button>
+    <button class="chip" id="bStats">Estadísticas</button>
+    <button class="chip" id="bRep">Repetición del día</button>
     <span class="sep" aria-hidden="true"></span>
     <nav id="places" aria-label="Ir a"></nav>
     <span class="chip note" id="night" hidden>De madrugada circulan pocos trenes: el mapa se llena a partir de las 6:00</span>
@@ -140,8 +142,8 @@ body.fs #fsBtn{display:none}
 #drop h2{font-size:15px;margin:2px 4px 8px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
 #drop h2 small{font-family:Inter;font-weight:500;color:var(--mute);font-size:12px}
 #rows{list-style:none;margin:0;padding:0}
-#rows button{width:100%;display:flex;align-items:center;gap:12px;padding:9px 10px;border:0;background:none;border-radius:12px;text-align:left;min-height:52px}
-#rows button:hover{background:rgba(255,255,255,.05)}
+#rows button,#topRows button{width:100%;display:flex;align-items:center;gap:12px;padding:9px 10px;border:0;background:none;border-radius:12px;text-align:left;min-height:52px}
+#rows button:hover,#topRows button:hover{background:rgba(255,255,255,.05)}
 .pill{flex:none;min-width:54px;text-align:center;padding:4px 8px;border-radius:8px;font:700 13px "Space Grotesk",Inter,sans-serif;color:#0a0c12;background:var(--c)}
 .rt{display:flex;flex-direction:column;overflow:hidden}
 .rt b{font-weight:600;font-size:14px}
@@ -159,6 +161,7 @@ body.fs #fsBtn{display:none}
   <section id="mineWrap" hidden><div id="mine"></div></section>
   <section id="dList"><h2><span id="listT">Más retrasados ahora</span><small id="listC"></small></h2><ol id="rows"></ol></section>
   <section id="dAl" hidden><h2><span>Avisos de servicio</span></h2><ul id="alRows"></ul></section>
+  <section id="dStats" hidden></section>
   <p class="foot">Datos abiertos de <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a>, actualizados cada 15 segundos. Entre una actualización y otra, el movimiento de los trenes se interpola. Vagonia no es una app oficial de Renfe.</p>
 </aside>
 
@@ -309,6 +312,38 @@ body.cab #top,body.cab #key,body.cab #drop,body.cab #detail,body.cab .maplibregl
 #mineChip[hidden]{display:none}
 @media (max-width:900px){#board{top:auto;left:0;right:0;bottom:0;width:auto;max-height:78vh;border-radius:22px 22px 0 0}.btbl .hide-s{display:none}}
 </style>
+<style>
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 14px}
+.kpis div{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.kpis .num{display:block;font-size:26px;font-weight:700;line-height:1.1}.kpis small{color:var(--mute);font-size:12px}
+.sh{font:700 13px "Space Grotesk",Inter,sans-serif;margin:16px 4px 8px;color:#c9cfdb}
+.bars{display:grid;gap:6px}
+.bar2{display:grid;grid-template-columns:110px 1fr 34px;gap:8px;align-items:center;font-size:12.5px}
+.bar2 span:first-child{color:#c9cfdb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar2 i{display:block;height:10px;border-radius:5px;background:var(--c,var(--acc));min-width:3px}
+.bar2 b{text-align:right;font-weight:600}
+.chart svg{width:100%;height:150px;display:block}
+.chart small{color:var(--mute);font-size:12px}
+#repBar{position:fixed;z-index:6;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));translate:-50% 0;width:min(860px,calc(100% - 24px));display:none;align-items:center;gap:12px;padding:12px 16px;border-radius:20px}
+body.replay #repBar{display:flex}
+body.replay #key,body.replay #fast,body.replay #night{display:none!important}
+#repBar .num{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;min-width:92px}
+#repBar input[type=range]{flex:1;accent-color:var(--acc);height:32px}
+#repBar select{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:inherit;font:inherit;font-size:13px;padding:0 8px;min-height:38px}
+#repPlay{width:46px;height:46px;border-radius:50%;border:0;background:var(--acc);color:#06131a;display:grid;place-items:center;flex:none}
+#repBadge{position:fixed;z-index:6;top:calc(var(--topH,120px) + 22px);left:50%;translate:-50% 0;display:none;padding:6px 14px;border-radius:999px;background:rgba(255,201,77,.15);border:1px solid rgba(255,201,77,.4);color:#ffe08a;font-size:13px;font-weight:600}
+body.replay #repBadge{display:block}
+@media (max-width:700px){#repBar{flex-wrap:wrap;gap:8px}#repBar input[type=range]{flex-basis:100%;order:5}#repBar .num{font-size:24px;min-width:0}}
+</style>
+<div id="repBadge">Repetición · datos guardados, no en directo</div>
+<div id="repBar" class="glass" role="region" aria-label="Repetición del día">
+  <button id="repPlay" aria-label="Pausa"></button>
+  <span class="num" id="repTime">--:--</span>
+  <input type="range" id="repRange" min="0" max="1000" value="0" aria-label="Momento del día">
+  <select id="repDay" aria-label="Día"></select>
+  <select id="repDur" aria-label="Duración de la repetición"><option value="60">Día en 1 min</option><option value="180">Día en 3 min</option><option value="600">Día en 10 min</option></select>
+  <button class="tbtn" id="repX">Volver al directo</button>
+</div>
 <aside id="board" hidden aria-live="polite" aria-label="Panel de llegadas"></aside>
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
@@ -355,7 +390,7 @@ const fmtD = d => d == null ? '—' : d <= 0 ? 'Puntual' : '+' + d + ' min';
 const nuc = t => { let best = null, bd = 1e9; for (const [n,a,o] of NUC) { const d = (a-t.lat)**2 + ((o-t.lon)*Math.cos(t.lat*Math.PI/180))**2; if (d < bd) { bd = d; best = n; } } return best; };
 const title = t => t.k === 'c' ? (t.line || 'Cercanías') + ' · ' + t.num : 'Tren ' + t.num;
 const where = t => {
-  if (t.k === 'l') return (st(t.orig) || 'Origen') + ' → ' + (st(t.dest) || 'destino');
+  if (t.k === 'l') return t.orig || t.dest ? (st(t.orig) || 'Origen') + ' → ' + (st(t.dest) || 'destino') : 'Larga y media distancia';
   const s = st(t.stop), n = nuc(t);
   if (!s) return 'Cercanías ' + n;
   return n + ' · ' + ({S:'parado en ',I:'llegando a ',T:'hacia '}[t.st] || 'hacia ') + s;
@@ -370,6 +405,7 @@ function match(t) {
 
 // ---------- Datos ----------
 async function load() {
+  if (rp.on) return;
   try {
     const r = await fetch('/api/trenes', {cache:'no-store'});
     const j = await r.json();
@@ -429,6 +465,7 @@ function ingest(j) {
   if (sel && !T.has(sel)) closeDetail();
   checkWatch(); checkMine();
   renderStats(); renderLists(); renderAlerts(); renderBoard(); renderMineChip();
+  if (!$('#drop').hidden && $('#drop').dataset.v === 'stats') renderStatsView();
   if (sel) renderDetail();
 }
 
@@ -641,6 +678,129 @@ function stationsLayer() {
   map.on('mouseleave', 'st-dot', () => map.getCanvas().style.cursor = '');
   map.on('click', 'st-dot', e => { if (e.defaultPrevented) return; e.preventDefault(); openBoard(e.features[0].properties.c); });
 }
+
+// ---------- Repetición del día ----------
+const RAW = 'https://raw.githubusercontent.com/rojhius/vagonia/data/';
+const PLAY = '<svg width="16" height="16" viewBox="0 0 12 12"><path d="M3 1.5l7 4.5-7 4.5z" fill="currentColor"/></svg>', PAUSE = '<svg width="16" height="16" viewBox="0 0 12 12"><path d="M3 1.5h2v9H3zM7 1.5h2v9H7z" fill="currentColor"/></svg>';
+const rp = {on: false, snaps: [], t: 0, playing: false, dur: 60, last: 0, lastUi: 0, days: []};
+const dayCache = {};
+async function getDay(d) {
+  if (dayCache[d] && Date.now() - dayCache[d].at < 300000) return dayCache[d].j;
+  const r = await fetch(RAW + 'dia/' + d + '.json', {cache: 'no-store'}); if (!r.ok) throw new Error('sin datos');
+  const j = await r.json(); dayCache[d] = {j, at: Date.now()}; return j;
+}
+async function getDays() { try { const r = await fetch(RAW + 'dias.json', {cache: 'no-store'}); return r.ok ? await r.json() : []; } catch { return []; } }
+const hm = t => new Date(t * 1000).toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid'});
+async function startReplay() {
+  if (rp.on) return;
+  toast('Cargando la repetición…');
+  rp.days = await getDays();
+  if (!rp.days.length) return toast('Todavía no hay datos guardados. Vagonia guarda una foto de todos los trenes cada 10 minutos: vuelve dentro de un rato.');
+  $('#repDay').innerHTML = rp.days.map(d => `<option value="${esc(d)}">${d === rp.days[rp.days.length - 1] ? 'Hoy' : 'Ayer'}</option>`).reverse().join('');
+  await openDay(rp.days[rp.days.length - 1]);
+}
+async function openDay(d) {
+  let j; try { j = await getDay(d); } catch { return toast('No se han podido cargar los datos de ese día.'); }
+  if (j.s.length < 2) return toast('Aún hay muy pocos datos guardados de ese día: vuelve dentro de un rato.');
+  if (cab.on) stopCab(); if (cine.on) stopCine();
+  closeDetail(); closeDrop(); closeBoard();
+  rp.on = true; rp.snaps = j.s; rp.t = j.s[0].t; rp.playing = true; rp.last = performance.now();
+  $('#repDay').value = d;
+  T.clear(); document.body.classList.add('replay');
+  $('#repPlay').innerHTML = PAUSE;
+  if (map && map.getZoom() > 7) map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: 30, duration: 2000});
+}
+function stopReplay() {
+  if (!rp.on) return;
+  rp.on = false; document.body.classList.remove('replay'); T.clear(); data = null; load();
+}
+function replayStep(now) {
+  const S = rp.snaps, span = S[S.length - 1].t - S[0].t;
+  if (rp.playing) {
+    rp.t += (now - rp.last) * span / (rp.dur * 1000);
+    if (rp.t >= S[S.length - 1].t) { rp.t = S[S.length - 1].t; rp.playing = false; $('#repPlay').innerHTML = PLAY; }
+  }
+  rp.last = now;
+  let lo = 0, hi = S.length - 2;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (S[m].t <= rp.t) lo = m; else hi = m - 1; }
+  const a = S[lo], b = S[Math.min(lo + 1, S.length - 1)], f = b.t > a.t ? Math.max(0, Math.min(1, (rp.t - a.t) / (b.t - a.t))) : 0;
+  const nb = new Map(b.c.map(x => [x[0], x])), seen = new Set();
+  for (const x of a.c) {
+    const y = nb.get(x[0]);
+    if (!y && f > .5) continue;
+    const lon = (y ? x[1] + (y[1] - x[1]) * f : x[1]) / 1e4, lat = (y ? x[2] + (y[2] - x[2]) * f : x[2]) / 1e4;
+    const id = x[0], p = [lon, lat]; seen.add(id);
+    let o = T.get(id);
+    if (!o) { o = {d: {id, k: id[0], num: id.slice(1), line: x[4] || null}, h: [], b: null, v: null, t0: 0, dur: 1}; T.set(id, o); }
+    const d = (y && f > .5 ? y : x)[3];
+    Object.assign(o.d, {lat, lon, delay: d === -999 ? null : d});
+    const lh = o.h[o.h.length - 1];
+    if (!lh || Math.abs(lh.p[0] - lon) + Math.abs(lh.p[1] - lat) > .0015) {
+      if (lh) o.b = brg(lh.p, p);
+      o.h.push({p, ts: rp.t}); if (o.h.length > 24) o.h.shift();
+    }
+    o.from = o.to = p;
+  }
+  for (const id of T.keys()) if (!seen.has(id)) T.delete(id);
+  if (now - rp.lastUi > 400) {
+    rp.lastUi = now;
+    data = {updated: rp.t * 1000, ok: {c: true, l: true}, trains: [...T.values()].map(o => o.d), alerts: [], cancelled: a.n || 0};
+    renderStats(); renderLists();
+    $('#repTime').textContent = hm(rp.t);
+    $('#repRange').value = Math.round(1000 * (rp.t - S[0].t) / (span || 1));
+  }
+}
+$('#bRep').addEventListener('click', startReplay);
+$('#repX').addEventListener('click', stopReplay);
+$('#repPlay').addEventListener('click', () => {
+  if (!rp.on) return;
+  const S = rp.snaps; if (!rp.playing && rp.t >= S[S.length - 1].t) rp.t = S[0].t;
+  rp.playing = !rp.playing; rp.last = performance.now();
+  $('#repPlay').innerHTML = rp.playing ? PAUSE : PLAY; $('#repPlay').setAttribute('aria-label', rp.playing ? 'Pausa' : 'Reproducir');
+});
+$('#repRange').addEventListener('input', e => { const S = rp.snaps; if (!S.length) return; rp.t = S[0].t + (S[S.length - 1].t - S[0].t) * e.target.value / 1000; for (const o of T.values()) o.h = []; });
+$('#repDur').addEventListener('change', e => rp.dur = +e.target.value);
+$('#repDay').addEventListener('change', e => { rp.on = false; openDay(e.target.value); });
+
+// ---------- Estadísticas ----------
+async function renderStatsView() {
+  const el = $('#dStats'); if (el.hidden || !data) return;
+  const all = data.trains, c = all.filter(t => t.k === 'c'), l = all.filter(t => t.k === 'l'), wd = l.filter(t => t.delay != null);
+  const punct = wd.length ? Math.round(100 * wd.filter(t => t.delay <= 5).length / wd.length) : null;
+  const avg = wd.length ? Math.round(wd.reduce((a, t) => a + Math.max(0, t.delay), 0) / wd.length) : null;
+  const byN = {}; for (const t of c) { const n = nuc(t); byN[n] = (byN[n] || 0) + 1; }
+  const nRows = Object.entries(byN).sort((a, b) => b[1] - a[1]), nMax = Math.max(1, ...nRows.map(r => r[1]));
+  const bk = [['Puntuales (≤ 5 min)', wd.filter(t => t.delay <= 5).length, 'var(--ok)'], ['+6 a 15 min', wd.filter(t => t.delay > 5 && t.delay <= 15).length, 'var(--warn)'], ['+16 a 30 min', wd.filter(t => t.delay > 15 && t.delay <= 30).length, '#ff8a4d'], ['Más de 30 min', wd.filter(t => t.delay > 30).length, 'var(--bad)']];
+  const bMax = Math.max(1, ...bk.map(r => r[1]));
+  const bar = (label, v, max, color) => `<div class="bar2"><span>${esc(label)}</span><i style="width:${(100 * v / max).toFixed(1)}%;--c:${color}"></i><b>${v}</b></div>`;
+  const top = [...all].filter(t => (t.delay ?? 0) > 0).sort((a, b) => b.delay - a.delay).slice(0, 5);
+  el.innerHTML = `<h2><span>Estadísticas en directo</span><small>${esc(hm(data.updated / 1000))}</small></h2>
+    <div class="kpis">
+      <div><span class="num">${all.length}</span><small>trenes circulando</small></div>
+      <div><span class="num">${punct == null ? '—' : punct + '%'}</span><small>puntualidad larga y media</small></div>
+      <div><span class="num">${avg == null ? '—' : avg + ' min'}</span><small>retraso medio</small></div>
+      <div><span class="num">${data.cancelled || 0}</span><small>viajes de Cercanías cancelados</small></div>
+    </div>
+    <div class="sh">Cercanías por ciudad</div><div class="bars">${nRows.length ? nRows.map(([n, v]) => bar(n, v, nMax, 'var(--cer)')).join('') : '<p class="empty">Sin Cercanías circulando ahora.</p>'}</div>
+    <div class="sh">Larga y media distancia según su retraso</div><div class="bars">${bk.map(r => bar(r[0], r[1], bMax, r[2])).join('')}</div>
+    <div class="sh">Los más retrasados</div><ol id="topRows" style="list-style:none;margin:0;padding:0">${top.length ? top.map(row).join('') : '<li class="empty">Ningún tren con retraso ahora.</li>'}</ol>
+    <div class="sh">La jornada de hoy</div><div class="chart" id="dayChart"><small>Cargando…</small></div>`;
+  try {
+    const days = await getDays(), j = days.length ? await getDay(days[days.length - 1]) : null;
+    const ch = $('#dayChart'); if (!ch) return;
+    if (!j || j.s.length < 3) { ch.innerHTML = '<small>La gráfica del día se irá llenando: Vagonia guarda una foto de los trenes cada 10 minutos.</small>'; return; }
+    const pts = j.s.map(x => [x.t, x.c.length]), t0 = pts[0][0], t1 = pts[pts.length - 1][0], ym = Math.max(...pts.map(p => p[1]));
+    const W = 340, H = 130, X = t => 30 + (W - 40) * (t - t0) / Math.max(1, t1 - t0), Y = v => 10 + (H - 30) * (1 - v / ym);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
+    ch.innerHTML = `<svg viewBox="0 0 ${W} ${H + 10}" role="img" aria-label="Trenes circulando a lo largo del día">
+      <path d="${line} L ${X(t1).toFixed(1)} ${H - 20} L ${X(t0).toFixed(1)} ${H - 20} Z" fill="rgba(34,180,230,.15)"/>
+      <path d="${line}" fill="none" stroke="#22b4e6" stroke-width="2"/>
+      <text x="28" y="${Y(ym) + 4}" fill="#8d95a9" font-size="10" text-anchor="end">${ym}</text>
+      <text x="30" y="${H}" fill="#8d95a9" font-size="10">${esc(hm(t0))}</text><text x="${W - 10}" y="${H}" fill="#8d95a9" font-size="10" text-anchor="end">${esc(hm(t1))}</text>
+    </svg><small>Trenes circulando a lo largo del día (máximo: ${ym}).</small>`;
+  } catch { const ch = $('#dayChart'); if (ch) ch.innerHTML = '<small>No se han podido cargar los datos de la jornada.</small>'; }
+}
+$('#bStats').addEventListener('click', () => { $('#drop').hidden || $('#drop').dataset.v !== 'stats' ? openDrop('stats') : closeDrop(); });
 
 // ---------- Sonido ambiente (sintetizado) ----------
 const sound = window.sound = {
@@ -1100,6 +1260,7 @@ function frame(now) {
     if (follow && o.d.id === sel && !map.isEasing()) map.jumpTo({center: p});
   }
   map.getSource('tr')?.setData({type: 'FeatureCollection', features: fs});
+  if (rp.on) replayStep(now);
   if (cab.on) cabFrame(now);
   else if (cine.on && cine.follow && T.has(cine.id)) map.jumpTo({center: pos(T.get(cine.id), now), bearing: map.getBearing() + .05});
   if (now - lastTrail > 200) {
@@ -1160,7 +1321,8 @@ $('#cineBtn').addEventListener('click', startCine);
 // Desplegable de retrasos / avisos
 function openDrop(v) {
   $('#drop').hidden = false; $('#drop').dataset.v = v;
-  $('#dList').hidden = v !== 'list'; $('#dAl').hidden = v !== 'al';
+  $('#dList').hidden = v !== 'list'; $('#dAl').hidden = v !== 'al'; $('#dStats').hidden = v !== 'stats';
+  if (v === 'stats') renderStatsView();
   $('#bList').setAttribute('aria-expanded', v === 'list'); $('#bAl').setAttribute('aria-expanded', v === 'al');
   if (sel) closeDetail();
 }
@@ -1168,7 +1330,7 @@ function closeDrop() { $('#drop').hidden = true; $('#bList').setAttribute('aria-
 $('#bList').addEventListener('click', () => $('#drop').hidden || $('#drop').dataset.v !== 'list' ? openDrop('list') : closeDrop());
 $('#bAl').addEventListener('click', () => $('#drop').hidden || $('#drop').dataset.v !== 'al' ? openDrop('al') : closeDrop());
 $('#q').addEventListener('focus', () => openDrop('list'));
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#drop,#bList,#bAl,.search,#detail')) closeDrop(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#drop,#bList,#bAl,#bStats,.search,#detail')) closeDrop(); });
 new ResizeObserver(() => document.documentElement.style.setProperty('--topH', $('#top').offsetHeight + 'px')).observe($('#top'));
 $('#places').addEventListener('click', e => {
   if (e.target.closest('#cineBtn')) return startCine();
@@ -1189,7 +1351,7 @@ $('#q').addEventListener('keydown', e => {
 });
 document.addEventListener('click', e => {
   const sb = e.target.closest('#rows button[data-st]'); if (sb) { closeDrop(); return openBoard(sb.dataset.st); }
-  const r = e.target.closest('#rows button'); if (r) { closeDrop(); return select(r.dataset.id); }
+  const r = e.target.closest('#rows button,#topRows button'); if (r) { closeDrop(); return select(r.dataset.id); }
   const fb = e.target.closest('#fast'); if (fb) return select(fb.dataset.id);
   const g = e.target.closest('[data-go]'); if (g) return select(g.dataset.go);
   if (e.target.closest('[data-unwatch]')) { watch = null; saveWatch(); renderMine(); if (sel) renderDetail(); }
@@ -1212,7 +1374,7 @@ $('#detail').addEventListener('click', e => {
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
 });
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (boardCode) closeBoard(); else if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (rp.on && !$('#drop').hidden) closeDrop(); else if (boardCode) closeBoard(); else if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
