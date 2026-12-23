@@ -2,13 +2,21 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vagonia">
 <title>Vagonia · Trenes de España en directo</title>
 <meta name="description" content="Todos los trenes de Renfe moviéndose en directo sobre el mapa: Cercanías, larga y media distancia, retrasos y avisos de servicio.">
 <meta name="theme-color" content="#0a0c12">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<meta property="og:image" content="/assets/logo-dark.png">
+<meta property="og:image" content="https://vagonia.vercel.app/assets/og.jpg">
+<meta property="og:title" content="Vagonia · Todos los trenes de España, en directo">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="/assets/portada.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
@@ -25,7 +33,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="intro">
 
 <style>
 #map{position:fixed;inset:0;background:radial-gradient(ellipse at 40% 45%,#141a28,#0a0c12 70%)}
@@ -41,7 +49,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 <div id="map" aria-label="Mapa de trenes en directo"></div>
 
 <style>
-#top{position:fixed;z-index:5;top:12px;left:12px;right:12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#top{position:fixed;z-index:5;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px;pointer-events:none}
 #panel{pointer-events:auto;display:flex;align-items:center;gap:16px;padding:8px 10px 8px 16px;border-radius:20px}
 .logo{flex:none;display:flex;align-items:center;gap:14px}
 .logo img{height:46px;width:auto;display:block}
@@ -62,6 +70,8 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .tbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:12px;padding:0 14px;min-height:42px;font-size:13.5px;font-weight:600;white-space:nowrap}
 .tbtn b{padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600}
 .tbtn b:empty{display:none}
+#fsBtn{padding:0 12px}#fsBtn[hidden]{display:none}
+body.fs #fsBtn{display:none}
 .tbtn[aria-expanded=true]{border-color:var(--acc);background:rgba(34,180,230,.12)}
 #sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #sub>*{pointer-events:auto}
@@ -101,6 +111,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
       </div>
       <button class="tbtn" id="bList" aria-expanded="false" aria-controls="drop">Retrasos <b id="listN"></b></button>
       <button class="tbtn" id="bAl" aria-expanded="false" aria-controls="drop">Avisos <b id="nAl"></b></button>
+      <button class="tbtn" id="fsBtn" aria-label="Pantalla completa" title="Pantalla completa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="tbtn cine-btn" id="cineBtn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Modo cine</button>
     </div>
   </header>
@@ -180,11 +191,11 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 @media (max-width:1300px) and (min-width:901px){ .stats .stat:nth-child(n+4){display:none} .search{width:190px} }
 @media (max-width:1060px) and (min-width:901px){ .stats .stat:nth-child(3){display:none} .search{width:160px} }
 @media (max-width:900px){
-  #top{top:8px;left:8px;right:8px;gap:6px}
+  #top{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));gap:6px}
   #panel{flex-wrap:wrap;gap:8px;padding:8px}
   .tools{display:contents}
   .logo{order:1;padding-left:4px}.logo img{height:36px;width:auto}
-  #bList{order:2;margin-left:auto}#bAl{order:3}
+  #bList{order:2;margin-left:auto}#bAl{order:3}#fsBtn{order:7}
   .stats{order:4;flex-basis:100%;justify-content:space-between;overflow-x:auto;scrollbar-width:none;padding:2px 0}
   .stat{padding:2px 10px}.stat .num{font-size:19px}
   .search{order:5;flex:1;width:auto}
@@ -198,16 +209,22 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 }
 </style>
 <style>
-#intro{position:fixed;inset:0;z-index:20;display:grid;place-content:center;text-align:center;background:#07090f;pointer-events:none;animation:introOut 1.1s ease 1.9s forwards}
-#intro img{width:min(540px,78vw);height:auto;display:block;margin:0 auto;animation:rise 1.4s cubic-bezier(.2,.8,.2,1) .1s both}
-@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.97);filter:blur(6px)}}
-#intro small{display:block;margin-top:14px;color:var(--mute);font-size:15px;animation:up .8s ease .5s both}
-@keyframes sheen{from{background-position:100% 0;opacity:0;transform:translateY(12px)}30%{opacity:1;transform:none}to{background-position:0 0}}
-@keyframes up{from{opacity:0;transform:translateY(8px)}}
-@keyframes introOut{to{opacity:0;visibility:hidden}}
-@media (prefers-reduced-motion:reduce){#intro{display:none}}
-#top,#key{animation:enter .9s cubic-bezier(.2,.8,.2,1) 2.3s both}
-@keyframes enter{from{opacity:0;transform:translateY(14px)}}
+#intro{position:fixed;inset:0;z-index:20;overflow:hidden;background:#07090f;transition:opacity .9s ease,visibility .9s}
+#intro.hide{opacity:0;visibility:hidden;pointer-events:none}
+#intro .cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:30% 40%;animation:kb 14s ease-out both}
+@keyframes kb{from{transform:scale(1.09)}to{transform:scale(1)}}
+#intro .ov{position:absolute;inset:auto 0 0 0;padding:clamp(24px,5vw,64px);padding-top:120px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 32px;background:linear-gradient(transparent,rgba(6,10,20,.55) 35%,rgba(6,10,20,.88))}
+#intro .ov p{margin:0;font:700 clamp(26px,3.6vw,46px)/1.08 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;max-width:16ch;color:#fff;animation:up .9s ease .3s both}
+#intro .ov small{display:flex;align-items:center;gap:8px;margin-top:12px;font:500 15px Inter,sans-serif;color:#cfe8f5}
+#intro .ov small i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:ping 2s infinite}
+#enter{display:inline-flex;align-items:center;gap:12px;border:0;border-radius:999px;padding:0 28px;min-height:58px;background:var(--acc);color:#06131a;font:700 17px Inter,sans-serif;box-shadow:0 14px 40px rgba(34,180,230,.45);animation:up .9s ease .6s both;transition:transform .2s,box-shadow .2s}
+#enter:hover{transform:translateY(-2px);box-shadow:0 18px 50px rgba(34,180,230,.6)}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+body.intro #top,body.intro #key{opacity:0;transform:translateY(-10px);pointer-events:none}
+#top,#key{transition:opacity .8s ease .3s,transform .8s cubic-bezier(.2,.8,.2,1) .3s}
+#intro .blur{display:none}
+@media (max-aspect-ratio:1/1){#intro .blur{display:block;position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.55)}#intro .cover{object-fit:contain;object-position:center 22%;animation:none}}
+@media (max-width:760px){#enter{width:100%;justify-content:center}}
 .cine-btn{background:var(--acc)!important;border-color:var(--acc)!important;color:#06131a!important;font-weight:700!important}
 #cine{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
 body.cine #cine{display:block}
@@ -229,7 +246,14 @@ body.cine #top,body.cine #key,body.cine #drop,body.cine #detail,body.cine .mapli
 .ctop button{pointer-events:auto;border:1px solid rgba(255,255,255,.2);background:rgba(10,12,18,.5);backdrop-filter:blur(10px);border-radius:999px;padding:10px 18px;font-weight:600;min-height:44px}
 .lt h2,.lt p,.lt .m{animation:up .7s ease both}
 </style>
-<div id="intro" aria-hidden="true"><div><img src="/assets/logo-intro.png" alt="" width="540" height="240"><small>Todos los trenes de España, en directo</small></div></div>
+<div id="intro" role="dialog" aria-label="Portada de Vagonia">
+  <img class="blur" src="/assets/portada.jpg" alt="" aria-hidden="true">
+  <img class="cover" src="/assets/portada.jpg" alt="Logo de Vagonia sobre un tren de alta velocidad en una estación con cubierta de cristal" width="1672" height="941">
+  <div class="ov">
+    <div><p>Todos los trenes de España, en directo</p><small><i></i><span id="introN">Conectando con Renfe…</span></small></div>
+    <button id="enter">Ver los trenes en directo <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</div>
 <div id="cine" aria-live="polite">
   <div class="ctop"><b><i></i>Modo cine</b><button id="cineX">Salir · Esc</button></div>
   <div class="lt" id="lt"></div>
@@ -370,6 +394,7 @@ function renderStats() {
   const f = $('#fast');
   f.hidden = !best;
   if (best) { f.dataset.id = best.d.id; f.innerHTML = `<small>Más rápido</small><span class="num">${Math.round(best.v)} km/h</span><small>${esc(title(best.d))}</small>`; }
+  $('#introN').textContent = sampleMode ? 'Vista previa con datos de muestra' : all.length.toLocaleString('es') + ' trenes circulando ahora mismo';
   const h = new Date().getHours();
   $('#night').hidden = !(all.length < 80 && (h < 6 || sampleMode));
   const b = $('#banner');
@@ -548,7 +573,7 @@ function initMap() {
     ready = true;
     requestAnimationFrame(frame);
     // Entrada: desde lejos hasta España, con la cámara inclinada
-    setTimeout(() => map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 4200, curve: 1.3, essential: true}), 1500);
+    if (entered) flyIn();
   });
 }
 // Colores propios sobre el mapa base
@@ -611,6 +636,28 @@ function nextShot() {
   map.once('moveend', () => { if (cine.on && cine.id === o.d.id) cine.follow = true; });
   cine.timer = setTimeout(nextShot, 16000);
 }
+
+// ---------- Portada ----------
+let entered = false;
+function flyIn() { map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 4200, curve: 1.3, essential: true}); }
+const fsOK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+function goFull() {
+  const el = document.documentElement;
+  try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, {navigationUI: 'hide'}); r?.catch?.(() => {}); } catch {}
+}
+function fsState() { document.body.classList.toggle('fs', !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches); }
+document.addEventListener('fullscreenchange', fsState); document.addEventListener('webkitfullscreenchange', fsState);
+$('#fsBtn').hidden = !fsOK; $('#fsBtn').addEventListener('click', goFull); fsState();
+function enter() {
+  if (entered) return;
+  entered = true;
+  if (fsOK) goFull();
+  $('#intro').classList.add('hide'); document.body.classList.remove('intro');
+  if (map && ready) flyIn();
+}
+$('#enter').addEventListener('click', enter);
+addEventListener('keydown', e => { if (!entered && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); enter(); } });
+$('#enter').focus();
 
 let lastDraw = 0, lastTrail = 0;
 function frame(now) {
