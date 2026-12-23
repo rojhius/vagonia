@@ -43,6 +43,23 @@
           "value": "GET"
         }
       ]
+    },
+    {
+      "source": "/assets/jec-vagonia-video.mp4",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://jordiespel.com"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET, HEAD"
+        },
+        {
+          "key": "Content-Type",
+          "value": "video/mp4"
+        }
+      ]
     }
   ]
 }
