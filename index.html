@@ -101,6 +101,8 @@ body.fs #fsBtn{display:none}
 .fast[hidden]{display:none}
 .fast .num{font-size:16px;font-weight:700;color:#8fdcf7}.fast small{color:var(--mute)}
 #places{display:contents}
+#menuBtn{display:none}
+@media (max-width:480px){#panel{gap:6px!important;padding:6px 6px 6px 10px!important}.logo .live{display:none}body:not(.menu) .stats{display:none}#menuBtn span{display:none}#menuBtn{width:42px;justify-content:center;padding:0}.logo img{height:26px}}
 #places button:hover{border-color:rgba(34,180,230,.5)}
 .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .note{color:#c9cfdb}.note[hidden],#banner[hidden]{display:none}
@@ -125,6 +127,7 @@ body.fs #fsBtn{display:none}
       </div>
       <button class="tbtn" id="bList" aria-expanded="false" aria-controls="drop">Retrasos <b id="listN"></b></button>
       <button class="tbtn" id="bAl" aria-expanded="false" aria-controls="drop">Avisos <b id="nAl"></b></button>
+      <button class="tbtn" id="menuBtn" aria-expanded="false" aria-controls="sub" aria-label="Menú"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menú</span></button>
       <select class="tbtn" id="lang" aria-label="Idioma"><option value="es">ES</option><option value="ca">CA</option><option value="en">EN</option></select>
       <button class="tbtn" id="fsBtn" aria-label="Pantalla completa" title="Pantalla completa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="tbtn cine-btn" id="cineBtn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Modo cine</button>
@@ -216,7 +219,7 @@ body.loading .stat .num,body.loading .kpis .num{color:transparent;background:lin
 @media (max-width:1480px){ .live span{display:none} }
 @media (max-width:1300px) and (min-width:901px){ .stats .stat:nth-child(n+4){display:none} .search{width:190px} }
 @media (max-width:1060px) and (min-width:901px){ .stats .stat:nth-child(3){display:none} .search{width:160px} }
-@media (max-width:900px){
+@media (max-width:900px), (max-height:560px){
   #top{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));gap:6px}
   #panel{flex-wrap:wrap;gap:8px;padding:8px}
   .tools{display:contents}
@@ -230,6 +233,36 @@ body.loading .stat .num,body.loading .kpis .num{color:transparent;background:lin
   #sub{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
   #sub>*{flex:none}
   #key{display:none}
+  /* barra plegada: logo, nº de trenes, Retrasos, Avisos y Menú */
+  #panel{flex-wrap:nowrap;align-items:center}
+  .logo img{height:30px}
+  .live span{display:none}
+  .stats{order:2;flex:0 1 auto;flex-basis:auto;overflow:visible;padding:0}
+  .stats .stat:nth-child(n+2){display:none}
+  .stat .num{font-size:18px}.stat small{font-size:11px}
+  .search,.cine-btn,#lang,#fsBtn{display:none}
+  #bList{order:3;margin-left:auto}#bAl{order:4}
+  #menuBtn{display:inline-flex;order:5;gap:6px;align-items:center}
+  #sub{display:none}
+  /* menú abierto: hoja con todos los controles */
+  body.menu #top{bottom:calc(8px + env(safe-area-inset-bottom));overflow:auto;pointer-events:auto;overscroll-behavior:contain}
+  body.menu #panel{flex-wrap:wrap}
+  body.menu .stats{order:6;flex-basis:100%;justify-content:space-between;overflow-x:auto}
+  body.menu .stats .stat{display:flex}
+  body.menu .search{display:flex;order:7;flex:1 1 100%;width:auto}
+  body.menu .cine-btn{display:inline-flex;order:8;flex:1}
+  body.menu #lang,body.menu #fsBtn{display:inline-flex;order:9}
+  body.menu #sub{display:flex;flex-wrap:wrap;overflow:visible;padding:12px;border-radius:20px;background:rgba(9,12,19,.92);border:1px solid var(--line)}
+  body.menu #sub .seg{flex:1 1 100%}body.menu #sub .seg button{flex:1}
+  body.menu #sub .sep{flex-basis:100%;height:1px;width:auto;margin:4px 0}
+  body.menu #sub .note,body.menu #banner{white-space:normal}
+  body.menu #menuBtn{background:rgba(34,180,230,.18);border-color:var(--acc);color:#fff}
+  #panel>*,.tools>*{flex:none}
+  #panel>.stats{flex:0 1 auto;min-width:0;overflow:hidden}.stat small{white-space:nowrap}
+  #bList,#bAl,#menuBtn{padding:0 10px;gap:6px}
+  .logo{min-width:0}
+  body.srch #panel{flex-wrap:wrap}body.srch .search{display:flex;order:7;flex:1 1 100%;width:auto}
+  body.menu #key{display:flex;position:static;order:20;border-radius:14px;pointer-events:auto}
   #drop{left:8px;right:8px;width:auto}
   #detail{top:auto;left:0;right:0;bottom:0;width:auto;max-height:70vh;border-radius:22px 22px 0 0}
 }
@@ -1447,6 +1480,22 @@ $('#bList').addEventListener('click', () => $('#drop').hidden || $('#drop').data
 $('#bAl').addEventListener('click', () => $('#drop').hidden || $('#drop').dataset.v !== 'al' ? openDrop('al') : closeDrop());
 $('#q').addEventListener('focus', () => openDrop('list'));
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#drop,#bList,#bAl,#bStats,.search,#detail')) closeDrop(); });
+// menú del móvil
+const menuMQ = matchMedia('(max-width:900px), (max-height:560px)');
+function setMenu(on) {
+  document.body.classList.toggle('menu', on); $('#menuBtn').setAttribute('aria-expanded', on);
+  if (on) { $('#top').appendChild($('#key')); closeDrop && closeDrop(); } else document.body.appendChild($('#key'));
+  document.documentElement.style.setProperty('--topH', $('#top').offsetHeight + 'px');
+}
+$('#menuBtn').addEventListener('click', () => setMenu(!document.body.classList.contains('menu')));
+// al elegir algo que se ve en el mapa, se cierra el menú
+$('#sub').addEventListener('click', e => { if (menuMQ.matches && e.target.closest('#places button,#bStats,#bRep,#mineChip,#fast')) setMenu(false); });
+$('#cineBtn').addEventListener('click', () => setMenu(false));
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') setMenu(false); });
+$('#q').addEventListener('focus', () => { if (!menuMQ.matches) return; document.body.classList.add('srch'); setMenu(false); });
+$('#q').addEventListener('blur', () => setTimeout(() => { if (!$('#q').value) { document.body.classList.remove('srch'); document.documentElement.style.setProperty('--topH', $('#top').offsetHeight + 'px'); } }, 200));
+['#bList', '#bAl'].forEach(s => $(s).addEventListener('click', () => document.body.classList.contains('menu') && setMenu(false), true));
+menuMQ.addEventListener('change', () => setMenu(false));
 new ResizeObserver(() => document.documentElement.style.setProperty('--topH', $('#top').offsetHeight + 'px')).observe($('#top'));
 $('#places').addEventListener('click', e => {
   if (e.target.closest('#cineBtn')) return startCine();
