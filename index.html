@@ -550,17 +550,27 @@ function initMap() {
     map.addLayer({id: 'trail', type: 'line', source: 'trail', layout: {'line-cap': 'round', 'line-join': 'round'},
       paint: {'line-color': ['get','c'], 'line-width': W(1.4,2.6,4.5), 'line-opacity': ['get','o']}});
 
+    // Trenes en 3D (vagones que siguen la vía) al acercarse
+    map.addSource('tr3d', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+    map.addLayer({id: 'tr3d', type: 'fill-extrusion', source: 'tr3d', minzoom: 13.3,
+      paint: {'fill-extrusion-color': ['get','c'], 'fill-extrusion-height': ['get','h'], 'fill-extrusion-base': ['get','bs'],
+        'fill-extrusion-opacity': ['interpolate',['linear'],['zoom'],13.3,0,14,1], 'fill-extrusion-vertical-gradient': true}});
+
     map.addSource('tr', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
     const R = (c, l) => ['interpolate',['linear'],['zoom'],4,['case',['==',['get','k'],'c'],c[0],l[0]],10,['case',['==',['get','k'],'c'],c[1],l[1]],14,['case',['==',['get','k'],'c'],c[2],l[2]]];
-    map.addLayer({id: 'tr-glow', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([6,14,22],[12,22,30]), 'circle-blur': 1, 'circle-opacity': .45}});
+    map.addLayer({id: 'tr-glow', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([6,14,22],[12,22,30]), 'circle-blur': 1, 'circle-opacity': ['interpolate',['linear'],['zoom'],13.5,.45,15,.18]}});
     map.addLayer({id: 'tr-sel', type: 'circle', source: 'tr', filter: ['==',['get','s'],1], paint: {'circle-color': 'rgba(0,0,0,0)', 'circle-radius': R([12,18,24],[16,24,30]), 'circle-stroke-color': '#22b4e6', 'circle-stroke-width': 2.5}});
-    map.addLayer({id: 'tr-core', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([2.2,4.5,7],[4,6.5,9]), 'circle-stroke-color': '#0a0c12', 'circle-stroke-width': 1.2}});
+    map.addLayer({id: 'tr-core', type: 'circle', source: 'tr', paint: {'circle-color': ['get','c'], 'circle-radius': R([2.2,4.5,7],[4,6.5,9]), 'circle-stroke-color': '#0a0c12', 'circle-stroke-width': 1.2,
+      'circle-opacity': ['interpolate',['linear'],['zoom'],13.5,1,14.5,0], 'circle-stroke-opacity': ['interpolate',['linear'],['zoom'],13.5,1,14.5,0]}});
     map.addLayer({id: 'tr-dir', type: 'symbol', source: 'tr', filter: ['has','b'], minzoom: 6.5,
       layout: {'icon-image': 'arrow', 'icon-rotate': ['get','b'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'icon-size': ['interpolate',['linear'],['zoom'],6.5,.55,12,.9], 'icon-offset': [0,-24]},
-      paint: {'icon-color': ['get','c'], 'icon-opacity': .9}});
+      paint: {'icon-color': ['get','c'], 'icon-opacity': ['interpolate',['linear'],['zoom'],13.5,.9,14.5,0]}});
 
     const pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 14});
+    map.on('click', 'tr3d', e => { e.preventDefault(); select(e.features[0].properties.id, false); });
+    map.on('mouseenter', 'tr3d', () => map.getCanvas().style.cursor = 'pointer');
+    map.on('mouseleave', 'tr3d', () => map.getCanvas().style.cursor = '');
     for (const L of ['tr-core','tr-glow']) {
       map.on('mouseenter', L, e => {
         map.getCanvas().style.cursor = 'pointer';
@@ -603,7 +613,7 @@ function stopCine() {
   if (!cine.on) return;
   cine.on = false; cine.follow = false; clearTimeout(cine.timer);
   document.body.classList.remove('cine');
-  map.easeTo({pitch: SMALL ? 25 : 38, duration: 1200});
+  map.easeTo({pitch: SMALL ? 25 : 38, padding: {top: 0, bottom: 0, left: 0, right: 0}, duration: 1200});
 }
 function pickTrain() {
   let best = null, bs = -1;
@@ -632,9 +642,73 @@ function nextShot() {
   $('#lt').innerHTML = shotHTML(o);
   const bar = $('#bar'); bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run');
   const b = o.b != null ? o.b : Math.random() * 360;
-  map.flyTo({center: pos(o, performance.now()), zoom: o.d.k === 'l' ? 11.8 : 13.6, pitch: 64, bearing: b - 25, duration: 5200, curve: 1.6, essential: true});
+  map.flyTo({center: pos(o, performance.now()), zoom: 17, pitch: 68, padding: {top: 0, left: 0, right: 0, bottom: Math.round(innerHeight * .38)}, bearing: b - 25, duration: 5200, curve: 1.6, essential: true});
   map.once('moveend', () => { if (cine.on && cine.id === o.d.id) cine.follow = true; });
   cine.timer = setTimeout(nextShot, 16000);
+}
+
+// Posiciones anteriores que quedan por detrás del tren (de la más antigua a la más reciente)
+function behind(o, cur) {
+  let ux = o.to[0] - cur[0], uy = o.to[1] - cur[1];
+  if (Math.abs(ux) + Math.abs(uy) < 1e-7 && o.b != null) { const r = o.b * Math.PI / 180; ux = Math.sin(r); uy = Math.cos(r); }
+  const k = Math.cos(cur[1] * Math.PI / 180), out = [];
+  let ahead = true;
+  for (let i = o.h.length - 1; i >= 0; i--) {
+    const p = o.h[i].p;
+    if (ahead && ((p[0] - cur[0]) * ux * k * k + (p[1] - cur[1]) * uy) >= -1e-7) continue; // por delante o encima
+    ahead = false; out.unshift(p);
+  }
+  return out;
+}
+
+// ---------- Maquetas 3D ----------
+const CAR = {l: {n: 8, len: 25}, c: {n: 5, len: 20}};
+function train3D(o, head, mpp, out) {
+  const lat0 = head[1], kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
+  const toM = p => [(p[0] - head[0]) * kx, (p[1] - head[1]) * ky];
+  const toLL = m => [head[0] + m[0] / kx, head[1] + m[1] / ky];
+  // Camino hacia atrás desde la cabeza: la posición actual y las anteriores
+  const path = [[0, 0]];
+  const back = behind(o, head);
+  for (let i = back.length - 1; i >= 0; i--) {
+    const m = toM(back[i]), l = path[path.length - 1];
+    if (Math.hypot(m[0] - l[0], m[1] - l[1]) > 3) path.push(m);
+  }
+  const Sw = Math.min(8, Math.max(2.5, mpp * 1.6)), Sl = Math.min(2.5, Math.max(1.2, mpp / 2));
+  const spec = CAR[o.d.k], L = spec.len * Sl, G = 1.6 * Sl, W = 3.1 * Sw, H = 4.1 * Sw;
+  const need = spec.n * (L + G) + 5;
+  // Alargar el camino en línea recta si aún no hay suficiente recorrido
+  let total = 0; for (let i = 1; i < path.length; i++) total += Math.hypot(path[i][0] - path[i-1][0], path[i][1] - path[i-1][1]);
+  if (total < need) {
+    let dx, dy;
+    if (path.length > 1) { const a = path[path.length - 2], b = path[path.length - 1]; const d = Math.hypot(b[0]-a[0], b[1]-a[1]); dx = (b[0]-a[0]) / d; dy = (b[1]-a[1]) / d; }
+    else { const r = (o.b ?? 0) * Math.PI / 180; dx = -Math.sin(r); dy = -Math.cos(r); }
+    const l = path[path.length - 1]; path.push([l[0] + dx * (need - total + 10), l[1] + dy * (need - total + 10)]);
+  }
+  const at = d => { // punto a d metros de la cabeza siguiendo el camino
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i-1], b = path[i], sl = Math.hypot(b[0]-a[0], b[1]-a[1]);
+      if (d <= sl) return [a[0] + (b[0]-a[0]) * d / sl, a[1] + (b[1]-a[1]) * d / sl];
+      d -= sl;
+    }
+    return path[path.length - 1];
+  };
+  const id = o.d.id, c = col(o.d);
+  const box = (A, B, w, base, h, color, nose) => {
+    const ux = B[0]-A[0], uy = B[1]-A[1], ul = Math.hypot(ux, uy) || 1, nx = -uy / ul * w / 2, ny = ux / ul * w / 2;
+    let ring;
+    if (nose) { const A2 = [A[0] + ux / ul * L * .22, A[1] + uy / ul * L * .22];
+      ring = [A, [A2[0]+nx, A2[1]+ny], [B[0]+nx, B[1]+ny], [B[0]-nx, B[1]-ny], [A2[0]-nx, A2[1]-ny], A]; }
+    else ring = [[A[0]+nx, A[1]+ny], [B[0]+nx, B[1]+ny], [B[0]-nx, B[1]-ny], [A[0]-nx, A[1]-ny], [A[0]+nx, A[1]+ny]];
+    out.push({type: 'Feature', geometry: {type: 'Polygon', coordinates: [ring.map(toLL)]}, properties: {id, c: color, bs: base, h: base + h}});
+  };
+  for (let k = 0; k < spec.n; k++) {
+    const A = at(k * (L + G)), B = at(k * (L + G) + L), nose = k === 0;
+    box(A, B, W * .78, 0, H * .14, '#1a2132', nose);           // bastidor
+    box(A, B, W, H * .14, H * .86, '#e6ebf3', nose);            // caja blanca
+    box(A, B, W * 1.03, H * .42, H * .14, c, nose);             // franja con el color del estado
+    if (o.d.id === sel || (cine.on && o.d.id === cine.id)) box(A, B, W * .6, H, H * .05, '#22b4e6', nose); // techo marcado
+  }
 }
 
 // ---------- Portada ----------
@@ -659,7 +733,7 @@ $('#enter').addEventListener('click', enter);
 addEventListener('keydown', e => { if (!entered && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); enter(); } });
 $('#enter').focus();
 
-let lastDraw = 0, lastTrail = 0;
+let lastDraw = 0, lastTrail = 0, last3d = 0, had3d = false;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!ready || now - lastDraw < 40 || document.hidden) return;
@@ -671,7 +745,7 @@ function frame(now) {
     const props = {id: o.d.id, k: o.d.k, c: col(o.d), s: o.d.id === sel ? 1 : 0};
     if (o.b != null) props.b = o.b;
     fs.push({type: 'Feature', geometry: {type: 'Point', coordinates: p}, properties: props});
-    if (follow && o.d.id === sel) map.jumpTo({center: p});
+    if (follow && o.d.id === sel && !map.isEasing()) map.jumpTo({center: p});
     if (cine.on && cine.follow && o.d.id === cine.id) map.jumpTo({center: p, bearing: map.getBearing() + .05});
   }
   map.getSource('tr')?.setData({type: 'FeatureCollection', features: fs});
@@ -679,9 +753,10 @@ function frame(now) {
     lastTrail = now;
     const ls = [];
     for (const o of T.values()) {
-      if (!visible(o.d) || o.h.length < 1) continue;
-      const pts = o.h.map(x => x.p);
-      pts.push(pos(o, now));
+      if (!visible(o.d) || o.h.length < 2) continue;
+      const cur = pos(o, now), pts = behind(o, cur);
+      if (!pts.length) continue;
+      pts.push(cur);
       const n = pts.length - 1, c = col(o.d);
       for (let i = 0; i < n; i++) {
         const a = pts[i], b = pts[i + 1];
@@ -690,6 +765,22 @@ function frame(now) {
       }
     }
     map.getSource('trail')?.setData({type: 'FeatureCollection', features: ls});
+  }
+  if (now - last3d > 90) {
+    last3d = now;
+    const z = map.getZoom(), f3 = [];
+    if (z >= 13.3) {
+      const bb = map.getBounds(), c = map.getCenter(), mpp = 156543.03 * Math.cos(c.lat * Math.PI / 180) / 2 ** z;
+      const pad = .02;
+      for (const o of T.values()) {
+        if (!visible(o.d)) continue;
+        const p = pos(o, now);
+        if (p[0] < bb.getWest() - pad || p[0] > bb.getEast() + pad || p[1] < bb.getSouth() - pad || p[1] > bb.getNorth() + pad) continue;
+        train3D(o, p, mpp, f3);
+      }
+    }
+    if (f3.length || had3d) map.getSource('tr3d')?.setData({type: 'FeatureCollection', features: f3});
+    had3d = f3.length > 0;
   }
 }
 
@@ -751,7 +842,7 @@ $('#detail').addEventListener('click', e => {
   if (e.target.closest('.x')) return closeDetail();
   if (e.target.closest('[data-follow]')) {
     follow = !follow;
-    if (follow && map) { const o = T.get(sel); if (o) map.easeTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 12 : 9)}); }
+    if (follow && map) { const o = T.get(sel); if (o) map.easeTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), 16), pitch: Math.max(map.getPitch(), 60), duration: 2500}); }
     return renderDetail();
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
