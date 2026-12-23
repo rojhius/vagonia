@@ -33,7 +33,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body class="intro">
+<body class="intro loading">
 
 <style>
 #map{position:fixed;inset:0;background:radial-gradient(ellipse at 40% 45%,#141a28,#0a0c12 70%)}
@@ -192,6 +192,12 @@ body.fs #fsBtn{display:none}
 .btn[aria-pressed=true]{background:rgba(34,180,230,.16);border-color:rgba(34,180,230,.5);color:#8fdcf7}
 #toast{position:fixed;z-index:9;left:50%;bottom:28px;translate:-50% 20px;opacity:0;padding:12px 18px;border-radius:14px;background:#1b2031;border:1px solid var(--line);font-size:14px;transition:.3s;pointer-events:none;max-width:calc(100% - 32px)}
 #toast.on{opacity:1;translate:-50% 0}
+#detail:not([hidden]),#drop:not([hidden]),#board:not([hidden]){animation:panelIn .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes panelIn{from{opacity:0;transform:translateX(18px)}}
+@media (max-width:900px){#detail:not([hidden]),#board:not([hidden]){animation-name:sheetIn}@keyframes sheetIn{from{opacity:.4;transform:translateY(40px)}}}
+body.loading .stat .num,body.loading .kpis .num{color:transparent;background:linear-gradient(90deg,#161b26 25%,#232a39 50%,#161b26 75%);background-size:300% 100%;animation:sk 1.3s linear infinite;border-radius:8px;min-width:44px}
+@keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
+#rows button:focus-visible,#topRows button:focus-visible,.chip:focus-visible,.tbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
 @media (max-width:1480px){ .live span{display:none} }
 @media (max-width:1300px) and (min-width:901px){ .stats .stat:nth-child(n+4){display:none} .search{width:190px} }
@@ -440,7 +446,7 @@ function km(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 function ingest(j) {
-  data = j;
+  data = j; document.body.classList.remove('loading');
   const now = performance.now(), ids = new Set();
   for (const d of j.trains) {
     ids.add(d.id);
@@ -576,6 +582,7 @@ function select(id, fly = true) {
   sel = id; follow = false;
   const o = T.get(id); if (!o) return;
   renderDetail();
+  if (fly) $('#detail .x')?.focus({preventScroll: true});
   if (fly && map && ready) map.flyTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 11 : 8.5), speed: 1.4, padding: SMALL ? {top: $('#top').offsetHeight + 10, bottom: innerHeight*.5} : {top: $('#top').offsetHeight + 10, right: 370}});
   if (SMALL) $('#panel').classList.remove('open');
 }
@@ -618,6 +625,7 @@ function openBoard(code) {
     <p>Trenes que se dirigen ahora a esta estación según Renfe. El andén solo lo publica Cercanías.</p></div>`;
   $('#board').hidden = false;
   renderBoard();
+  $('#board .x')?.focus({preventScroll: true});
   const s = stations[code];
   if (s && map) map.flyTo({center: [s[2], s[1]], zoom: Math.max(map.getZoom(), 14), pitch: 50, padding: SMALL ? {bottom: innerHeight * .5} : {right: 640}, duration: 1800});
 }

@@ -1,23 +1,32 @@
 # Vagonia
 
-**Todos los trenes de España moviéndose en directo sobre el mapa.**
+**Todos los trenes de España moviéndose en directo, en 3D.** → [vagonia.vercel.app](https://vagonia.vercel.app)
 
-Vagonia muestra en tiempo real la posición de los trenes de Renfe (Cercanías, larga y media distancia) con su retraso, la estación anterior y la siguiente, y los avisos de servicio. Puedes seguir un tren con la cámara y marcarlo como «mi tren» para que te avise si acumula más retraso.
+Vagonia muestra en tiempo real los trenes de Renfe (Cercanías, larga y media distancia) sobre un globo terráqueo y un mapa 3D con estética de cine.
+
+## Qué incluye
+
+- **Globo y ciclo día/noche real**: la app empieza con la Tierra girando; el cielo, la luz sobre los edificios y la sombra de la noche siguen la posición real del sol.
+- **Trenes en directo** con estelas de luz, velocidad real calculada y colores según el retraso.
+- **Maquetas 3D realistas** (three.js): tren de alta velocidad con morro aerodinámico y Cercanías de dos pisos, con faros, pilotos y vagones que siguen la curva de la vía. Vía dibujada con raíles y traviesas, y edificios en 3D.
+- **Vista de cabina**, **Ver de cerca** y **Modo cine** (la cámara vuela sola de un tren a otro), con **sonido ambiente** opcional.
+- **Panel de llegadas por estación** con letras giratorias, hora prevista y andén de Cercanías.
+- **Mi estación** y **Mi tren**: avisos de retrasos e incidencias mientras la app está abierta.
+- **Repetición del día**: las 24 horas de trenes en uno, tres o diez minutos.
+- **Estadísticas en directo**: puntualidad, trenes por ciudad, los más retrasados y la gráfica de la jornada.
+- **Compartir un tren** como imagen, con enlace directo (`/?tren=…`), y enlaces a una vista concreta del mapa.
+- **Idiomas**: castellano, catalán e inglés. Portada, pantalla completa e instalable como app.
 
 ## Cómo funciona
 
-- `index.html`: la app completa (mapa con MapLibre GL, panel y ficha de cada tren). Sin pasos de compilación.
-- `api/trenes.js`: función de Vercel que reúne los datos abiertos de Renfe en directo y los devuelve en un único formato. Renfe no permite leerlos directamente desde el navegador, así que esta función hace de intermediaria y cachea la respuesta 10 segundos.
-- `api/estaciones.js`: traduce los códigos de estación a nombres (listado de estaciones de Renfe, cacheado un día).
-
-La app pide datos nuevos cada 15 segundos y anima cada tren entre su posición anterior y la nueva, por eso se ven moverse con fluidez.
-
-Si se abre sin servidor (por ejemplo, el `index.html` suelto), muestra una vista previa con datos reales capturados el 23 de diciembre de 2026.
+- `index.html`: la app (MapLibre GL 5). Sin pasos de compilación.
+- `js/trains3d.js`: maquetas 3D con three.js. `js/i18n.js`: traducciones.
+- `api/trenes.js` y `api/estaciones.js`: funciones de Vercel que leen los datos abiertos de Renfe (Renfe no permite leerlos directamente desde el navegador).
+- `scripts/captura.py` + `.github/workflows/captura.yml`: cada 10 minutos GitHub Actions guarda una foto de los trenes en la rama `data` (solo hoy y ayer) para la repetición y la gráfica del día. Vercel no despliega esa rama (`vercel.json`).
 
 ## Publicar
 
-1. Importa este repositorio en [Vercel](https://vercel.com/new). No hace falta configurar nada: Vercel detecta la carpeta `api/` sola.
-2. Listo.
+Importa el repositorio en [Vercel](https://vercel.com/new). No hace falta configurar nada.
 
 ## Pruebas
 
@@ -29,6 +38,6 @@ npm test
 
 - Trenes en tiempo real y estaciones: [Renfe Data](https://data.renfe.com) (datos abiertos).
 - Mapa base: © [OpenStreetMap](https://www.openstreetmap.org/copyright), © [CARTO](https://carto.com/attributions).
-- Trazado de las vías: [OpenRailwayMap](https://www.openrailwaymap.org).
+- Trazado de las vías a escala de país: [OpenRailwayMap](https://www.openrailwaymap.org).
 
 Vagonia no es una aplicación oficial de Renfe.
