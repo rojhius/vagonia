@@ -19,7 +19,7 @@
 <link rel="preload" as="image" href="/assets/portada.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0a0c12;--glass:rgba(13,16,25,.84);--line:rgba(255,255,255,.08);--ink:#eef1f7;--mute:#8d95a9;--acc:#22b4e6;--ok:#3ddc97;--warn:#ffb020;--bad:#ff4d5e;--cer:#a3b8ff;--ld:#c4cad8;--r:18px}
 *{box-sizing:border-box;min-width:0}
@@ -254,6 +254,28 @@ body.cine #top,body.cine #key,body.cine #drop,body.cine #detail,body.cine .mapli
     <button id="enter">Ver los trenes en directo <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </div>
 </div>
+<style>
+#cab{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
+body.cab #cab{display:block}
+body.cab #top,body.cab #key,body.cab #drop,body.cab #detail,body.cab .maplibregl-ctrl-bottom-right{opacity:0;pointer-events:none;transition:opacity .5s}
+#cab .ctop{position:absolute;top:calc(18px + env(safe-area-inset-top));left:24px;right:24px;display:flex;justify-content:space-between;align-items:center}
+#cab .ctop b{font:700 20px "Space Grotesk",Inter,sans-serif}
+#cab .ctop .r{display:flex;gap:8px}
+#cab button{pointer-events:auto;border:1px solid rgba(255,255,255,.22);background:rgba(10,12,18,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:0 18px;min-height:44px;font-weight:600}
+.dash{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:stretch;gap:0;border-radius:22px;overflow:hidden;background:rgba(8,11,18,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.12);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dash>div{padding:14px 26px;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;justify-content:center}
+.dash>div:first-child{border-left:0}
+.dash small{color:var(--mute);font-size:12px}
+.dash .num{font-size:30px;font-weight:700;line-height:1.1;white-space:nowrap}
+.dash .spd .num{font-size:46px;color:#8fdcf7}
+.dash .spd .num em{font-style:normal;font-size:16px;color:var(--mute);margin-left:6px}
+#cab::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(0,0,0,.55));pointer-events:none}
+@media (max-width:700px){.dash{left:12px;right:12px;translate:none;flex-wrap:wrap}.dash>div{flex:1 1 40%;padding:10px 14px}.dash .spd .num{font-size:34px}.dash .num{font-size:20px}}
+</style>
+<div id="cab" aria-live="polite">
+  <div class="ctop"><b id="cabT">Vista de cabina</b><div class="r"><button id="cabSnd" aria-pressed="false">Sonido</button><button id="cabX">Salir · Esc</button></div></div>
+  <div class="dash" id="dash"></div>
+</div>
 <div id="cine" aria-live="polite">
   <div class="ctop"><b><i></i>Modo cine</b><button id="cineX">Salir · Esc</button></div>
   <div class="lt" id="lt"></div>
@@ -262,7 +284,8 @@ body.cine #top,body.cine #key,body.cine #drop,body.cine #detail,body.cine .mapli
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
 
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -467,6 +490,7 @@ function renderDetail() {
     </div>
     <div class="acts">
       <button class="btn pri" data-close>Ver de cerca</button>
+      <button class="btn" data-cab>Vista de cabina</button>
       <button class="btn" data-follow aria-pressed="${follow}">${follow ? 'Siguiendo en el mapa' : 'Seguir en el mapa'}</button>
       <button class="btn" data-watch aria-pressed="${watching}">${watching ? 'Es mi tren · te avisaré si se retrasa' : 'Es mi tren: avísame si se retrasa'}</button>
     </div>`;
@@ -514,14 +538,17 @@ function initMap() {
   if (!window.maplibregl) { $('#map').innerHTML = '<div id="mapFail">No se ha podido cargar el mapa. Revisa tu conexión y recarga la página.</div>'; return; }
   map = new maplibregl.Map({
     container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-    ...(sharedView ? {} : {center: [-6.5, 38.5], zoom: 2.6, pitch: 0, bearing: 0}), minZoom: 2, maxZoom: 19.5, maxPitch: 75, attributionControl: false, hash: true,
+    ...(sharedView ? {} : {center: [-12, 30], zoom: 1.35, pitch: 0, bearing: 0}), minZoom: 1, maxZoom: 19.5, maxPitch: 85, attributionControl: false, hash: true,
   });
   map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Trenes: <a href="https://data.renfe.com" target="_blank">Renfe</a> · Vías: <a href="https://www.openrailwaymap.org" target="_blank">OpenRailwayMap</a>'}), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
-  map.on('dragstart', () => { if (cine.on) stopCine(); if (follow) { follow = false; if (sel) renderDetail(); } });
+  map.on('dragstart', () => { if (cab.on) stopCab(); if (cine.on) stopCine(); if (follow) { follow = false; if (sel) renderDetail(); } });
   map.on('wheel', () => { if (cine.on) stopCine(); });
+  map.on('style.load', () => { try { map.setProjection({type: 'globe'}); } catch {} });
   map.on('load', () => {
     themeMap();
+    dayNight();
+    setInterval(dayNight, 60000);
     const firstSym = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
     // Edificios en 3D al acercarse
     const bl = map.getStyle().layers.find(l => /^buildings?$/.test(l['source-layer'] || '') && l.type === 'fill');
@@ -599,13 +626,81 @@ function initMap() {
       map.on('click', L, e => { e.preventDefault(); pop.remove(); select(e.features[0].properties.id, false); });
     }
     ready = true;
-    window.vagonia = {map}; // acceso para depurar desde la consola
+    window.vagonia = {map};
+    // Maquetas realistas con three.js (si no cargan, se quedan las maquetas simples)
+    window.__vg = {T, pos, carPoses, col, visible, CAR};
+    import('/js/trains3d.js').then(m => {
+      window.trains3d = m.init(map, window.__vg);
+      map.setLayerZoomRange('tr3d', 13.3, 14.05);
+      if (sunNow) window.trains3d.sun(sunNow);
+    }).catch(err => console.warn('Maquetas 3D no disponibles', err));
+    // Tocar una maqueta realista abre su ficha
+    map.on('click', e => {
+      if (!window.trains3d || map.getZoom() < 14 || e.defaultPrevented) return;
+      const now = performance.now(), c = map.getCenter(), mpp = 156543.03 * Math.cos(c.lat * Math.PI / 180) / 2 ** map.getZoom();
+      let best = null, bd = 30;
+      for (const o of T.values()) {
+        if (!visible(o.d)) continue;
+        for (const [A, B] of carPoses(o, pos(o, now), mpp).cars) {
+          const p = map.project([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]), d = Math.hypot(p.x - e.point.x, p.y - e.point.y);
+          if (d < bd) { bd = d; best = o.d.id; }
+        }
+      }
+      if (best) select(best, false);
+    });
+    if (!sharedView) { const spin = () => { if (entered) return; map.easeTo({center: [map.getCenter().lng + 12, 30], duration: 3000, easing: x => x}); }; spin(); map.on('moveend', function f() { if (entered) map.off('moveend', f); else spin(); }); } // acceso para depurar desde la consola
     requestAnimationFrame(frame);
     // Entrada: desde lejos hasta España, con la cámara inclinada
     if (entered) flyIn();
   });
 }
 // Colores propios sobre el mapa base
+// ---------- Sol, cielo y noche ----------
+function sunPos(date) { // posición aproximada del Sol (precisión de décimas de grado)
+  const rad = Math.PI / 180, d = date / 864e5 - 10957.5; // días desde J2000
+  const g = (357.529 + .98560028 * d) * rad, q = 280.459 + .98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * rad, e = (23.439 - 3.6e-7 * d) * rad;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  let lon = (ra / rad - gmst * 15) % 360; if (lon < -180) lon += 360; if (lon > 180) lon -= 360;
+  return {dec: dec / rad, lon}; // punto subsolar
+}
+function sunAt(lat, lon, sp) { // altura y acimut del Sol vistos desde un punto
+  const r = Math.PI / 180, H = (lon - sp.lon) * r, la = lat * r, de = sp.dec * r;
+  const alt = Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H), Math.tan(de) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+  return {alt: alt / r, az: (az / r + 360) % 360};
+}
+function nightPolygon(sp) {
+  const pts = [], t = Math.tan(sp.dec * Math.PI / 180);
+  for (let lo = -180; lo <= 180; lo += 2) {
+    const la = Math.atan(-Math.cos((lo - sp.lon) * Math.PI / 180) / (Math.abs(t) < 1e-6 ? 1e-6 : t)) * 180 / Math.PI;
+    pts.push([lo, la]);
+  }
+  const pole = sp.dec > 0 ? -90 : 90;
+  return {type: 'Feature', geometry: {type: 'Polygon', coordinates: [[...pts, [180, pole], [-180, pole], pts[0]]]}, properties: {}};
+}
+let sunNow = null;
+function dayNight() {
+  const sp = sunPos(Date.now()), s = sunAt(40.2, -3.7, sp); sunNow = s;
+  const day = Math.max(0, Math.min(1, (s.alt + 6) / 18)); // 0 noche cerrada · 1 pleno día
+  const mix = (a, b) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * (1 - day) + parseInt(b.slice(1 + i, 3 + i), 16) * day).toString(16).padStart(2, '0')).join('');
+  const dusk = s.alt > -8 && s.alt < 6;
+  try {
+    map.setSky({'sky-color': mix('#03060e', '#3d79c9'), 'horizon-color': dusk ? '#e07b45' : mix('#0b1830', '#a9d4f5'), 'fog-color': mix('#07090f', '#1a2640'),
+      'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .85, 'atmosphere-blend': ['interpolate',['linear'],['zoom'],0,1,6,.8,10,0]});
+  } catch {}
+  try { map.setLight({anchor: 'map', position: [1.5, s.az, Math.max(10, Math.min(85, 90 - s.alt))], color: day > .2 ? (dusk ? '#ffd2a8' : '#ffffff') : '#8fa6d8', intensity: .25 + .35 * day}); } catch {}
+  const src = map.getSource('night');
+  if (src) src.setData(nightPolygon(sp));
+  else {
+    map.addSource('night', {type: 'geojson', data: nightPolygon(sp)});
+    map.addLayer({id: 'night', type: 'fill', source: 'night', paint: {'fill-color': '#000611', 'fill-opacity': ['interpolate',['linear'],['zoom'],1,.5,5,.28,7,0]}}, map.getStyle().layers.find(l => l.type === 'symbol')?.id);
+  }
+  if (window.trains3d) window.trains3d.sun(s);
+}
+
 function themeMap() {
   const set = (id, k, v) => { try { map.setPaintProperty(id, k, v); } catch {} };
   for (const l of map.getStyle().layers) {
@@ -619,6 +714,46 @@ function themeMap() {
     else if (l.type === 'symbol') { set(id, 'text-color', /place_(city|capital|country)|country/.test(id) ? '#aab2c4' : '#6f788c'); set(id, 'text-halo-color', '#07090f'); set(id, 'text-halo-width', 1.4); }
   }
 }
+
+// ---------- Vista de cabina ----------
+const cab = {on: false, id: null, b: null};
+function startCab(id) {
+  const o = T.get(id); if (!o || !map) return;
+  if (cine.on) stopCine();
+  cab.on = true; cab.id = id; cab.b = o.b ?? map.getBearing();
+  follow = false; closeDetail(); closeDrop();
+  document.body.classList.add('cab');
+  map.setPadding({top: 0, bottom: 0, left: 0, right: 0});
+  renderDash();
+}
+function stopCab() {
+  if (!cab.on) return;
+  cab.on = false; document.body.classList.remove('cab');
+  if (window.sound) sound.stop();
+  map.easeTo({pitch: 55, zoom: 16, duration: 1500});
+}
+function renderDash() {
+  const o = T.get(cab.id); if (!o) return;
+  const t = o.d;
+  $('#cabT').textContent = title(t) + ' · ' + (t.k === 'l' ? where(t) : 'Cercanías ' + nuc(t));
+  const next = t.k === 'l' ? stName(t.next) : (st(t.stop) || '—');
+  $('#dash').innerHTML = `<div class="spd"><small>Velocidad</small><span class="num">${o.v == null ? '—' : Math.round(o.v)}<em>km/h</em></span></div>
+    <div><small>Próxima parada</small><span class="num" style="font-size:20px">${esc(next)}${t.eta ? ' · ' + esc(t.eta) : ''}</span></div>
+    <div><small>Retraso</small><span class="num" style="color:${col(t)}">${esc(t.delay == null ? 'Sin dato' : fmtD(t.delay))}</span></div>`;
+}
+function cabFrame(now) {
+  const o = T.get(cab.id);
+  if (!o) { stopCab(); toast('El tren ha dejado de emitir su posición.'); return; }
+  const p = pos(o, now);
+  if (o.b != null) { let d = ((o.b - cab.b + 540) % 360) - 180; cab.b = (cab.b + d * .04 + 360) % 360; } // giro suave
+  const r = cab.b * Math.PI / 180, k = Math.cos(p[1] * Math.PI / 180) * 111320;
+  const off = (m) => [p[0] + Math.sin(r) * m / k, p[1] + Math.cos(r) * m / 110540];
+  try {
+    const cam = map.calculateCameraOptionsFromTo(maplibregl.LngLat.convert(off(-48)), 17, maplibregl.LngLat.convert(off(120)), 0);
+    map.jumpTo(cam);
+  } catch {}
+}
+$('#cabX').addEventListener('click', stopCab);
 
 // ---------- Modo cine ----------
 const cine = {on: false, id: null, follow: false, timer: null, seen: new Set()};
@@ -682,11 +817,11 @@ function behind(o, cur) {
 
 // ---------- Maquetas 3D ----------
 const CAR = {l: {n: 8, len: 25}, c: {n: 5, len: 20}};
-function train3D(o, head, mpp, out) {
+// Posición de cada vagón a lo largo de la vía recorrida (de la cabeza hacia atrás)
+function carPoses(o, head, mpp) {
   const lat0 = head[1], kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
   const toM = p => [(p[0] - head[0]) * kx, (p[1] - head[1]) * ky];
   const toLL = m => [head[0] + m[0] / kx, head[1] + m[1] / ky];
-  // Camino hacia atrás desde la cabeza: la posición actual y las anteriores
   const path = [[0, 0]];
   const back = behind(o, head);
   for (let i = back.length - 1; i >= 0; i--) {
@@ -694,9 +829,8 @@ function train3D(o, head, mpp, out) {
     if (Math.hypot(m[0] - l[0], m[1] - l[1]) > 3) path.push(m);
   }
   const Sw = Math.min(8, Math.max(1.15, mpp * 2.2)), Sl = Math.min(2.5, Math.max(1, mpp / 2));
-  const spec = CAR[o.d.k], L = spec.len * Sl, G = 1.6 * Sl, W = 3.1 * Sw, H = 4.1 * Sw;
+  const spec = CAR[o.d.k], L = spec.len * Sl, G = 1.6 * Sl;
   const need = spec.n * (L + G) + 5;
-  // Alargar el camino en línea recta si aún no hay suficiente recorrido
   let total = 0; for (let i = 1; i < path.length; i++) total += Math.hypot(path[i][0] - path[i-1][0], path[i][1] - path[i-1][1]);
   if (total < need) {
     let dx, dy;
@@ -704,7 +838,7 @@ function train3D(o, head, mpp, out) {
     else { const r = (o.b ?? 0) * Math.PI / 180; dx = -Math.sin(r); dy = -Math.cos(r); }
     const l = path[path.length - 1]; path.push([l[0] + dx * (need - total + 10), l[1] + dy * (need - total + 10)]);
   }
-  const at = d => { // punto a d metros de la cabeza siguiendo el camino
+  const at = d => {
     for (let i = 1; i < path.length; i++) {
       const a = path[i-1], b = path[i], sl = Math.hypot(b[0]-a[0], b[1]-a[1]);
       if (d <= sl) return [a[0] + (b[0]-a[0]) * d / sl, a[1] + (b[1]-a[1]) * d / sl];
@@ -712,7 +846,13 @@ function train3D(o, head, mpp, out) {
     }
     return path[path.length - 1];
   };
-  const id = o.d.id, c = col(o.d);
+  const cars = [];
+  for (let k = 0; k < spec.n; k++) cars.push([toLL(at(k * (L + G))), toLL(at(k * (L + G) + L))]);
+  return {cars, Sw, Sl, L, toM, toLL, kx, ky};
+}
+function train3D(o, head, mpp, out) {
+  const P = carPoses(o, head, mpp), {toM, toLL, Sw, L} = P;
+  const W = 3.1 * Sw, H = 4.1 * Sw, id = o.d.id, c = col(o.d);
   const box = (A, B, w, base, h, color, nose) => {
     const ux = B[0]-A[0], uy = B[1]-A[1], ul = Math.hypot(ux, uy) || 1, nx = -uy / ul * w / 2, ny = ux / ul * w / 2;
     let ring;
@@ -721,19 +861,19 @@ function train3D(o, head, mpp, out) {
     else ring = [[A[0]+nx, A[1]+ny], [B[0]+nx, B[1]+ny], [B[0]-nx, B[1]-ny], [A[0]-nx, A[1]-ny], [A[0]+nx, A[1]+ny]];
     out.push({type: 'Feature', geometry: {type: 'Polygon', coordinates: [ring.map(toLL)]}, properties: {id, c: color, bs: base, h: base + h}});
   };
-  for (let k = 0; k < spec.n; k++) {
-    const A = at(k * (L + G)), B = at(k * (L + G) + L), nose = k === 0;
-    box(A, B, W * .78, 0, H * .14, '#1a2132', nose);           // bastidor
-    box(A, B, W, H * .14, H * .86, '#e6ebf3', nose);            // caja blanca
-    box(A, B, W * 1.03, H * .42, H * .14, c, nose);             // franja con el color del estado
-    box(A, B, W * 1.015, H * .6, H * .2, '#121a2a', nose);       // ventanillas
-    if (o.d.id === sel || (cine.on && o.d.id === cine.id)) box(A, B, W * .6, H, H * .05, '#22b4e6', nose); // techo marcado
-  }
+  P.cars.forEach(([a, b], k) => {
+    const A = toM(a), B = toM(b), nose = k === 0;
+    box(A, B, W * .78, 0, H * .14, '#1a2132', nose);
+    box(A, B, W, H * .14, H * .86, '#e6ebf3', nose);
+    box(A, B, W * 1.03, H * .42, H * .14, c, nose);
+    box(A, B, W * 1.015, H * .6, H * .2, '#121a2a', nose);
+    if (o.d.id === sel || (cine.on && o.d.id === cine.id)) box(A, B, W * .6, H, H * .05, '#22b4e6', nose);
+  });
 }
 
 // ---------- Portada ----------
 let entered = false;
-function flyIn() { if (sharedView) return; map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 4200, curve: 1.3, essential: true}); }
+function flyIn() { if (sharedView) return; map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 6500, curve: 1.6, essential: true}); }
 const fsOK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 function goFull() {
   const el = document.documentElement;
@@ -766,9 +906,10 @@ function frame(now) {
     if (o.b != null) props.b = o.b;
     fs.push({type: 'Feature', geometry: {type: 'Point', coordinates: p}, properties: props});
     if (follow && o.d.id === sel && !map.isEasing()) map.jumpTo({center: p});
-    if (cine.on && cine.follow && o.d.id === cine.id) map.jumpTo({center: p, bearing: map.getBearing() + .05});
   }
   map.getSource('tr')?.setData({type: 'FeatureCollection', features: fs});
+  if (cab.on) cabFrame(now);
+  else if (cine.on && cine.follow && T.has(cine.id)) map.jumpTo({center: pos(T.get(cine.id), now), bearing: map.getBearing() + .05});
   if (now - lastTrail > 200) {
     lastTrail = now;
     const ls = [];
@@ -806,6 +947,7 @@ function frame(now) {
 
 // ---------- Reloj de estado ----------
 function tick() {
+  if (cab.on) renderDash();
   if (cine.on && cine.id && T.has(cine.id)) {
     const o = T.get(cine.id), nums = document.querySelectorAll('#lt .m .num');
     if (nums[0]) nums[0].textContent = fmtV(o.v);
@@ -860,6 +1002,7 @@ document.addEventListener('click', e => {
 });
 $('#detail').addEventListener('click', e => {
   if (e.target.closest('.x')) return closeDetail();
+  if (e.target.closest('[data-cab]')) return startCab(sel);
   if (e.target.closest('[data-close]')) {
     const o = T.get(sel); if (!o || !map) return;
     follow = true; renderDetail();
@@ -875,7 +1018,7 @@ $('#detail').addEventListener('click', e => {
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
 });
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
