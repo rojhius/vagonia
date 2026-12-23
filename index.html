@@ -71,6 +71,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .tbtn b{padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600}
 .tbtn b:empty{display:none}
 #fsBtn{padding:0 12px}#fsBtn[hidden]{display:none}
+#lang{appearance:none;-webkit-appearance:none;padding:0 12px;cursor:pointer;background:rgba(255,255,255,.05)}#lang option{background:#141826;color:#eef1f7}
 body.fs #fsBtn{display:none}
 .tbtn[aria-expanded=true]{border-color:var(--acc);background:rgba(34,180,230,.12)}
 #sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -111,6 +112,7 @@ body.fs #fsBtn{display:none}
       </div>
       <button class="tbtn" id="bList" aria-expanded="false" aria-controls="drop">Retrasos <b id="listN"></b></button>
       <button class="tbtn" id="bAl" aria-expanded="false" aria-controls="drop">Avisos <b id="nAl"></b></button>
+      <select class="tbtn" id="lang" aria-label="Idioma"><option value="es">ES</option><option value="ca">CA</option><option value="en">EN</option></select>
       <button class="tbtn" id="fsBtn" aria-label="Pantalla completa" title="Pantalla completa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="tbtn cine-btn" id="cineBtn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Modo cine</button>
     </div>
@@ -199,7 +201,7 @@ body.fs #fsBtn{display:none}
   #panel{flex-wrap:wrap;gap:8px;padding:8px}
   .tools{display:contents}
   .logo{order:1;padding-left:4px}.logo img{height:36px;width:auto}
-  #bList{order:2;margin-left:auto}#bAl{order:3}#fsBtn{order:7}
+  #bList{order:2;margin-left:auto}#bAl{order:3}#fsBtn,#lang{order:7}
   .stats{order:4;flex-basis:100%;justify-content:space-between;overflow-x:auto;scrollbar-width:none;padding:2px 0}
   .stat{padding:2px 10px}.stat .num{font-size:19px}
   .search{order:5;flex:1;width:auto}
@@ -348,11 +350,13 @@ body.replay #repBadge{display:block}
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
 
+<script src="/js/i18n.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
+const tr = s => (window.i18n ? window.i18n.tr(s) : s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const POLL = 15000;
 const SMALL = innerWidth < 760;
@@ -598,9 +602,9 @@ function flap(el, text) {
   el.innerHTML = [...text].map((ch, i) => `<i class="go" style="animation-delay:${i * 28}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('');
 }
 function boardRow(t) {
-  const hora = t.k === 'c' && t.st === 'S' ? 'AHORA' : (t.eta || '--:--');
+  const hora = t.k === 'c' && t.st === 'S' ? tr('AHORA') : (t.eta || '--:--');
   const tren = t.k === 'c' ? (t.line || 'C') + ' ' + t.num : t.num;
-  const dest = t.k === 'l' ? (st(t.dest) || '—') : 'Cercanías ' + nuc(t);
+  const dest = t.k === 'l' ? (st(t.dest) || '—') : tr('Cercanías ' + nuc(t));
   const estado = t.k === 'c' && t.st === 'S' ? 'En andén' : t.k === 'c' && t.st === 'I' ? 'Llegando' : t.delay == null ? 'En camino' : t.delay <= 5 ? 'Puntual' : '+' + t.delay + ' min';
   return {id: t.id, hora, tren, dest, anden: t.pl || '—', estado, c: t.delay != null && t.delay > 5 ? col(t) : '#cfe8d8'};
 }
@@ -879,13 +883,13 @@ async function shareCard(o) {
     g.globalAlpha = 1; const h = P(pts[pts.length - 1]); g.fillStyle = '#fff'; g.beginPath(); g.arc(h[0], h[1], 11, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(h[0], h[1], 7, 0, 7); g.fill();
   }
   const logo = await loadLogo(); if (logo) g.drawImage(logo, 64, 52, 82 * logo.width / logo.height, 82);
-  g.fillStyle = '#8d95a9'; g.font = '600 24px Inter, sans-serif'; g.fillText(t.k === 'c' ? 'CERCANÍAS ' + nuc(t).toUpperCase() : 'LARGA Y MEDIA DISTANCIA', 66, 196);
-  g.fillStyle = '#ffffff'; g.font = '700 76px "Space Grotesk", sans-serif'; g.fillText(title(t), 62, 270);
+  g.fillStyle = '#8d95a9'; g.font = '600 24px Inter, sans-serif'; g.fillText(tr(t.k === 'c' ? 'CERCANÍAS ' + nuc(t).toUpperCase() : 'LARGA Y MEDIA DISTANCIA'), 66, 196);
+  g.fillStyle = '#ffffff'; g.font = '700 76px "Space Grotesk", sans-serif'; g.fillText(tr(title(t)), 62, 270);
   g.fillStyle = '#d7dce6'; g.font = '500 30px Inter, sans-serif';
-  const route = t.k === 'l' ? where(t) : (st(t.stop) ? 'Hacia ' + st(t.stop) : 'Cercanías ' + nuc(t));
+  const route = tr(t.k === 'l' ? where(t) : (st(t.stop) ? 'Hacia ' + st(t.stop) : 'Cercanías ' + nuc(t)));
   g.fillText(route.length > 44 ? route.slice(0, 43) + '…' : route, 66, 322);
-  const m = [['RETRASO', t.delay == null ? 'Sin dato' : fmtD(t.delay), c], ['VELOCIDAD', o.v == null ? '—' : fmtV(o.v), '#8fdcf7']];
-  if (t.k === 'l' && t.next) m.push(['PRÓXIMA PARADA', st(t.next) || '', '#ffffff']);
+  const m = [[tr('RETRASO'), tr(t.delay == null ? 'Sin dato' : fmtD(t.delay)), c], [tr('VELOCIDAD'), o.v == null ? '—' : tr(fmtV(o.v)), '#8fdcf7']];
+  if (t.k === 'l' && t.next) m.push([tr('PRÓXIMA PARADA'), st(t.next) || '', '#ffffff']);
   let mx = 66;
   for (const [k, v, cc] of m) {
     g.font = '700 44px "Space Grotesk", sans-serif';
@@ -897,7 +901,7 @@ async function shareCard(o) {
   }
   g.fillStyle = '#22b4e6'; g.fillRect(0, H - 8, W, 8);
   g.fillStyle = '#8d95a9'; g.font = '500 22px Inter, sans-serif';
-  g.fillText('vagonia.vercel.app · datos abiertos de Renfe · ' + new Date().toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}), 66, H - 40);
+  g.fillText('vagonia.vercel.app · ' + tr('datos abiertos de Renfe') + ' · ' + new Date().toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}), 66, H - 40);
   return new Promise(r => cv.toBlob(r, 'image/png'));
 }
 async function shareTrain(id) {
@@ -906,7 +910,7 @@ async function shareTrain(id) {
   const blob = await shareCard(o); if (!blob) return toast('No se ha podido crear la imagen.');
   const url = location.origin + '/?tren=' + encodeURIComponent(id);
   const file = new File([blob], 'vagonia-' + o.d.num + '.png', {type: 'image/png'});
-  const text = `${title(o.d)} · ${o.d.k === 'l' ? where(o.d) : 'Cercanías ' + nuc(o.d)} · ${o.d.delay == null ? 'en directo' : fmtD(o.d.delay)}`;
+  const text = `${tr(title(o.d))} · ${tr(o.d.k === 'l' ? where(o.d) : 'Cercanías ' + nuc(o.d))} · ${tr(o.d.delay == null ? 'en directo' : fmtD(o.d.delay))}`;
   try {
     if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file], title: 'Vagonia', text: text + ' ' + url}); return; }
   } catch (e) { if (e?.name === 'AbortError') return; }
@@ -921,7 +925,7 @@ function saveWatch() { try { watch ? localStorage.setItem('vagonia.watch', JSON.
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 4200); }
 function notify(m) {
   toast(m);
-  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Vagonia', {body: m}); } catch {}
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Vagonia', {body: tr(m)}); } catch {}
 }
 function checkWatch() {
   if (!watch) return;
@@ -1441,6 +1445,16 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (rp.on && 
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
+if (window.i18n) {
+  $('#lang').value = i18n.lang;
+  i18n.start();
+  $('#lang').addEventListener('change', e => {
+    i18n.set(e.target.value);
+    if (data) { renderStats(); renderLists(); renderAlerts(); renderMineChip(); if (sel) renderDetail(); if (cab.on) renderDash(); }
+    if (boardCode && $('#brows')) { $('#brows').innerHTML = ''; renderBoard(); }
+    if (!$('#drop').hidden && $('#drop').dataset.v === 'stats') renderStatsView();
+  });
+} else $('#lang').hidden = true;
 load();
 loadStations();
 try { initMap(); } catch (e) {
