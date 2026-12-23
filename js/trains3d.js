@@ -94,14 +94,14 @@ function buildModels() {
   M.l = {
     mid: merge([carGeometry({...ld, nose: false}), ...bogies(25)]),
     head: merge([carGeometry({...ld, nose: true}), ...bogies(25)]),
-    stripe: [1.7, 2.0], W: ld.W, L: 25, lights: 2.0,
+    stripe: [1.7, 2.0], W: ld.W, L: 25, lights: 2.0, bands: ld.bands,
   };
   // Cercanías de dos pisos: coche de 20 m, más alto, morro corto
   const cc = {L: 20, W: 2.95, floor: .7, H: 4.3, r: .6, noseLen: 3.2, bands: [[1.35, 1.95], [2.75, 3.35]], stripe: [2.15, 2.5]};
   M.c = {
     mid: merge([carGeometry({...cc, nose: false}), ...bogies(20)]),
     head: merge([carGeometry({...cc, nose: true}), ...bogies(20)]),
-    stripe: [2.15, 2.5], W: cc.W, L: 20, lights: 1.6,
+    stripe: [2.15, 2.5], W: cc.W, L: 20, lights: 1.6, bands: cc.bands,
   };
   return M;
 }
@@ -113,6 +113,23 @@ export function init(map, api) {
   const stripeMat = c => stripeMats[c] || (stripeMats[c] = new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .35, metalness: .2, roughness: .4}));
   const headMat = new THREE.MeshBasicMaterial({color: '#fffbe8'}), tailMat = new THREE.MeshBasicMaterial({color: '#ff2b3d'});
   const lightGeo = new THREE.BoxGeometry(.18, .32, .5);
+  // Ventanillas que se iluminan de noche, halo de los faros y haz de luz sobre la vía
+  const winMat = new THREE.MeshStandardMaterial({color: '#0e1626', emissive: '#ffcf86', emissiveIntensity: 0, metalness: .1, roughness: .3});
+  const tex = (draw, w = 128, h = 128) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const glowTex = tex((g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(255,250,235,1)'); r.addColorStop(.25, 'rgba(255,235,200,.55)'); r.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+  const beamTex = tex((g, w, h) => { // de cerca brillante, se apaga a lo lejos y hacia los lados
+    const lin = g.createLinearGradient(0, 0, w, 0); lin.addColorStop(0, 'rgba(255,236,200,.85)'); lin.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = lin; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in'; const side = g.createLinearGradient(0, 0, 0, h); side.addColorStop(0, 'rgba(0,0,0,0)'); side.addColorStop(.5, 'rgba(0,0,0,1)'); side.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = side; g.fillRect(0, 0, w, h);
+  }, 256, 64);
+  const glowMat = new THREE.SpriteMaterial({map: glowTex, color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .6});
+  const beamMat = new THREE.MeshBasicMaterial({map: beamTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, side: THREE.DoubleSide});
+  const beamGeo = new THREE.PlaneGeometry(60, 9); beamGeo.rotateX(-Math.PI / 2); beamGeo.translate(30, .08, 0);
+  const winGeo = {};
+  for (const k of ['l', 'c']) {
+    const m = models[k], cut = k === 'l' ? 10.5 : 3.6;
+    winGeo[k] = m.bands.map(([a, b]) => { const g = new THREE.BoxGeometry(m.L * .9, (b - a) * .7, m.W + .03); g.translate(m.L / 2, (a + b) / 2, 0); return g; });
+    winGeo[k + 'h'] = m.bands.map(([a, b]) => { const g = new THREE.BoxGeometry(m.L - cut, (b - a) * .7, m.W + .03); g.translate((m.L - cut) / 2 + .3, (a + b) / 2, 0); return g; });
+  }
   const stripeGeo = {};
   for (const k of ['l', 'c']) {
     const m = models[k], g = new THREE.BoxGeometry(m.L * .995, m.stripe[1] - m.stripe[0], m.W + .05);
@@ -133,9 +150,16 @@ export function init(map, api) {
       const body = new THREE.Mesh(nose ? m.head : m.mid, bodyMat);
       const stripe = new THREE.Mesh(nose ? stripeGeo[k + 'h'] : stripeGeo[k], stripeMat('#22b4e6'));
       g.add(body, stripe);
+      for (const wg of winGeo[nose ? k + 'h' : k]) g.add(new THREE.Mesh(wg, winMat));
       // faros (blancos) en la cabeza y pilotos (rojos) en la cola
       const lx = k === 'l' ? m.L - 2.3 : m.L + .02, ly = k === 'l' ? 1.55 : m.lights, lz = k === 'l' ? .8 : 1.05;
-      if (first) for (const s of [-1, 1]) { const h = new THREE.Mesh(lightGeo, headMat); h.position.set(lx, ly, s * lz); g.add(h); }
+      if (first) {
+        for (const s of [-1, 1]) {
+          const h = new THREE.Mesh(lightGeo, headMat); h.position.set(lx, ly, s * lz); g.add(h);
+          const sp = new THREE.Sprite(glowMat); sp.position.set(lx + .4, ly, s * lz); sp.scale.set(3.2, 3.2, 1); g.add(sp);
+        }
+        const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(m.L, 0, 0); g.add(beam);
+      }
       if (last && !first) for (const s of [-1, 1]) { const h = new THREE.Mesh(lightGeo, tailMat); h.position.set(k === 'l' ? lx : -.02, ly, s * lz); g.add(h); }
       // el último coche de alta velocidad lleva el morro mirando hacia atrás
       g.userData.flip = k === 'l' && last && !first;
@@ -196,6 +220,10 @@ export function init(map, api) {
       sun.position.set(Math.sin(az) * Math.cos(el) * 100, Math.sin(el) * 100, -Math.cos(az) * Math.cos(el) * 100);
       sun.intensity = .7 + 1.3 * day;
       sun.color.set(s.alt > -4 && s.alt < 8 ? '#ffc79a' : day > .3 ? '#ffffff' : '#9fb4e6');
+      const night = 1 - day;
+      winMat.emissiveIntensity = .05 + 1.1 * night;
+      beamMat.opacity = .08 + .5 * night;
+      glowMat.opacity = .35 + .6 * night;
       amb.intensity = 1.9 + .6 * day;
       map.triggerRepaint();
     },

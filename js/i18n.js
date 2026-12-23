@@ -62,7 +62,7 @@
       'Momento del día': 'Moment del dia', 'Día': 'Dia', 'Duración de la repetición': 'Durada de la repetició', 'Panel de llegadas': 'Panell d’arribades',
       'Mapa de trenes en directo': 'Mapa de trens en directe', 'Portada de Vagonia': 'Portada de Vagonia', 'Idioma': 'Idioma',
       'Tu navegador no puede dibujar el mapa en 3D (necesita WebGL activado).': 'El teu navegador no pot dibuixar el mapa en 3D (necessita WebGL activat).',
-      'AHORA': 'ARA', 'en directo': 'en directe', 'LARGA Y MEDIA DISTANCIA': 'LLARGA I MITJANA DISTÀNCIA', 'RETRASO': 'RETARD', 'VELOCIDAD': 'VELOCITAT', 'PRÓXIMA PARADA': 'PROPERA PARADA', 'datos abiertos de Renfe': 'dades obertes de Renfe',
+      'AHORA': 'ARA', 'Efectos de cine': 'Efectes de cinema', 'en directo': 'en directe', 'LARGA Y MEDIA DISTANCIA': 'LLARGA I MITJANA DISTÀNCIA', 'RETRASO': 'RETARD', 'VELOCIDAD': 'VELOCITAT', 'PRÓXIMA PARADA': 'PROPERA PARADA', 'datos abiertos de Renfe': 'dades obertes de Renfe',
     },
     en: {
       'Todos los trenes de España, en directo': 'Every train in Spain, live',
@@ -123,7 +123,7 @@
       'Momento del día': 'Time of day', 'Día': 'Day', 'Duración de la repetición': 'Replay length', 'Panel de llegadas': 'Arrivals board',
       'Mapa de trenes en directo': 'Live train map', 'Portada de Vagonia': 'Vagonia cover', 'Idioma': 'Language',
       'Tu navegador no puede dibujar el mapa en 3D (necesita WebGL activado).': 'Your browser can’t draw the 3D map (WebGL must be enabled).',
-      'AHORA': 'NOW', 'en directo': 'live', 'LARGA Y MEDIA DISTANCIA': 'LONG & MID-DISTANCE', 'RETRASO': 'DELAY', 'VELOCIDAD': 'SPEED', 'PRÓXIMA PARADA': 'NEXT STOP', 'datos abiertos de Renfe': 'Renfe open data',
+      'AHORA': 'NOW', 'Efectos de cine': 'Cinematic effects', 'en directo': 'live', 'LARGA Y MEDIA DISTANCIA': 'LONG & MID-DISTANCE', 'RETRASO': 'DELAY', 'VELOCIDAD': 'SPEED', 'PRÓXIMA PARADA': 'NEXT STOP', 'datos abiertos de Renfe': 'Renfe open data',
     },
   };
   const P = {
