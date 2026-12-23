@@ -509,11 +509,12 @@ async function toggleWatch() {
 
 // ---------- Mapa ----------
 let map = null, ready = false;
+const sharedView = /^#\d/.test(location.hash); // enlace con una vista concreta del mapa
 function initMap() {
   if (!window.maplibregl) { $('#map').innerHTML = '<div id="mapFail">No se ha podido cargar el mapa. Revisa tu conexión y recarga la página.</div>'; return; }
   map = new maplibregl.Map({
     container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-    center: [-6.5, 38.5], zoom: 2.6, pitch: 0, bearing: 0, minZoom: 2, maxZoom: 19.5, maxPitch: 75, attributionControl: false,
+    ...(sharedView ? {} : {center: [-6.5, 38.5], zoom: 2.6, pitch: 0, bearing: 0}), minZoom: 2, maxZoom: 19.5, maxPitch: 75, attributionControl: false, hash: true,
   });
   map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Trenes: <a href="https://data.renfe.com" target="_blank">Renfe</a> · Vías: <a href="https://www.openrailwaymap.org" target="_blank">OpenRailwayMap</a>'}), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
@@ -732,7 +733,7 @@ function train3D(o, head, mpp, out) {
 
 // ---------- Portada ----------
 let entered = false;
-function flyIn() { map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 4200, curve: 1.3, essential: true}); }
+function flyIn() { if (sharedView) return; map.flyTo({center: PLACES[0][1], zoom: PLACES[0][2], pitch: SMALL ? 25 : 38, bearing: -6, duration: 4200, curve: 1.3, essential: true}); }
 const fsOK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 function goFull() {
   const el = document.documentElement;
