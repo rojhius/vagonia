@@ -122,6 +122,7 @@ body.fs #fsBtn{display:none}
       <button data-k="l" aria-pressed="false">Larga y media</button>
     </div>
     <label class="chip tog"><input type="checkbox" id="late">Solo con retraso</label>
+    <button class="chip" id="mineChip" hidden></button>
     <button class="chip fast" id="fast" hidden></button>
     <span class="sep" aria-hidden="true"></span>
     <nav id="places" aria-label="Ir a"></nav>
@@ -277,10 +278,38 @@ body.cab #top,body.cab #key,body.cab #drop,body.cab #detail,body.cab .maplibregl
   <div class="dash" id="dash"></div>
 </div>
 <div id="cine" aria-live="polite">
-  <div class="ctop"><b><i></i>Modo cine</b><button id="cineX">Salir · Esc</button></div>
+  <div class="ctop"><b><i></i>Modo cine</b><span style="display:flex;gap:8px"><button id="cineSnd" aria-pressed="false">Sonido</button><button id="cineX">Salir · Esc</button></span></div>
   <div class="lt" id="lt"></div>
   <div class="bar" id="bar"></div>
 </div>
+<style>
+#board{position:fixed;z-index:5;top:calc(var(--topH,120px) + 20px);right:12px;width:min(620px,calc(100% - 24px));max-height:calc(100% - var(--topH,120px) - 40px);overflow:auto;padding:22px;background:rgba(7,9,14,.94);border-radius:var(--r);border:1px solid rgba(255,255,255,.1);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#board[hidden]{display:none}
+#board .x{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.07);font-size:18px}
+.bh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-right:48px}
+.bh small{display:block;color:#ffc94d;font:600 12px Inter,sans-serif;letter-spacing:.04em}
+.bh h2{margin:4px 0 0;font-size:clamp(24px,3vw,34px);line-height:1.05}
+.clock{font:700 28px "Space Grotesk",monospace;color:#ffc94d;font-variant-numeric:tabular-nums}
+.btbl{width:100%;border-collapse:separate;border-spacing:0 6px;margin-top:16px}
+.btbl th{font:600 11px Inter,sans-serif;color:var(--mute);text-align:left;padding:0 6px}
+.btbl td{padding:0 6px;vertical-align:middle}
+.btbl tr.r td{background:#0e121b;height:44px}
+.btbl tr.r td:first-child{border-radius:10px 0 0 10px}.btbl tr.r td:last-child{border-radius:0 10px 10px 0}
+.btbl tr.r{cursor:pointer}
+.flap{display:inline-flex;gap:2px;font:600 15px "Space Grotesk",monospace;color:#ffe08a}
+.flap i{font-style:normal;display:inline-block;min-width:.62em;text-align:center;background:#161b26;border-radius:3px;padding:3px 1px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative}
+.flap i::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.55)}
+.flap i.go{animation:flip .38s cubic-bezier(.3,.7,.4,1) both}
+@keyframes flip{0%{transform:rotateX(90deg);opacity:.2}60%{transform:rotateX(-12deg);opacity:1}100%{transform:none}}
+.btbl .st{font:600 13px Inter,sans-serif}
+.bfoot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.bfoot p{flex:1 1 220px;margin:0;color:var(--mute);font-size:12.5px}
+.bempty{color:var(--mute);padding:18px 4px}
+#mineChip{border-color:rgba(255,201,77,.45);color:#ffe08a}
+#mineChip[hidden]{display:none}
+@media (max-width:900px){#board{top:auto;left:0;right:0;bottom:0;width:auto;max-height:78vh;border-radius:22px 22px 0 0}.btbl .hide-s{display:none}}
+</style>
+<aside id="board" hidden aria-live="polite" aria-label="Panel de llegadas"></aside>
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
 
@@ -354,7 +383,7 @@ async function load() {
   tick();
 }
 async function loadStations() {
-  try { const r = await fetch('/api/estaciones'); const j = await r.json(); if (j && Object.keys(j).length) { stations = j; renderLists(); if (sel) renderDetail(); } } catch {}
+  try { const r = await fetch('/api/estaciones'); const j = await r.json(); if (j && Object.keys(j).length) { stations = j; renderLists(); if (sel) renderDetail(); stationsLayer(); if (mine) renderMineChip(); } } catch {}
 }
 
 function brg(a, b) {
@@ -398,8 +427,8 @@ function ingest(j) {
   }
   for (const id of T.keys()) if (!ids.has(id)) T.delete(id);
   if (sel && !T.has(sel)) closeDetail();
-  checkWatch();
-  renderStats(); renderLists(); renderAlerts();
+  checkWatch(); checkMine();
+  renderStats(); renderLists(); renderAlerts(); renderBoard(); renderMineChip();
   if (sel) renderDetail();
 }
 
@@ -440,8 +469,11 @@ function renderLists() {
   $('#listC').textContent = items.length ? (items.length > 12 ? '12 de ' + items.length : items.length) : '';
   const late = data.trains.filter(t => (t.delay ?? 0) > 5).length;
   $('#listN').textContent = late || '';
-  $('#rows').innerHTML = items.length ? items.slice(0, 12).map(row).join('')
-    : `<li class="empty">${F.q ? 'Ningún tren coincide con tu búsqueda.' : 'Ahora mismo no hay trenes con retraso en esta vista.'}</li>`;
+  const nq = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const sts = F.q.length >= 2 ? Object.entries(stations).filter(([, v]) => nq(v[0]).includes(nq(F.q))).slice(0, 5) : [];
+  const stRows = sts.map(([c, v]) => `<li><button data-st="${esc(c)}"><span class="pill" style="--c:#ffc94d">Est.</span><span class="rt"><b>${esc(v[0])}</b><small>Ver próximas llegadas</small></span></button></li>`).join('');
+  $('#rows').innerHTML = stRows + (items.length ? items.slice(0, 12).map(row).join('')
+    : sts.length ? '' : `<li class="empty">${F.q ? 'Ningún tren ni estación coincide con tu búsqueda.' : 'Ahora mismo no hay trenes con retraso en esta vista.'}</li>`);
   renderMine();
 }
 function renderAlerts() {
@@ -497,6 +529,7 @@ function renderDetail() {
   $('#detail').hidden = false;
 }
 function select(id, fly = true) {
+  if (boardCode) closeBoard();
   sel = id; follow = false;
   const o = T.get(id); if (!o) return;
   renderDetail();
@@ -504,6 +537,163 @@ function select(id, fly = true) {
   if (SMALL) $('#panel').classList.remove('open');
 }
 function closeDetail() { sel = null; follow = false; $('#detail').hidden = true; if (map && !cine.on) map.easeTo({padding: {top: 0, left: 0, right: 0, bottom: 0}, duration: 600}); }
+
+// ---------- Estaciones y panel de llegadas ----------
+let boardCode = null, mine = null;
+try { mine = JSON.parse(localStorage.getItem('vagonia.mine') || 'null'); } catch {}
+const minsTo = t => { // minutos hasta la llegada prevista (para ordenar)
+  if (t.etaTs) return (t.etaTs * 1000 - Date.now()) / 60000;
+  if (!t.eta) return 999;
+  const [h, m] = t.eta.split(':').map(Number), n = new Date(); let d = h * 60 + m - (n.getHours() * 60 + n.getMinutes());
+  if (d < -720) d += 1440; if (d > 720) d -= 1440; return d;
+};
+function arrivals(code) {
+  if (!data) return [];
+  return data.trains.filter(t => (t.k === 'l' && t.next === code) || (t.k === 'c' && t.stop === code))
+    .sort((a, b) => (a.k === 'c' && a.st === 'S' ? -1e3 : minsTo(a)) - (b.k === 'c' && b.st === 'S' ? -1e3 : minsTo(b)));
+}
+function flap(el, text) {
+  text = String(text ?? '');
+  if (el.dataset.v === text) return;
+  el.dataset.v = text;
+  el.innerHTML = [...text].map((ch, i) => `<i class="go" style="animation-delay:${i * 28}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('');
+}
+function boardRow(t) {
+  const hora = t.k === 'c' && t.st === 'S' ? 'AHORA' : (t.eta || '--:--');
+  const tren = t.k === 'c' ? (t.line || 'C') + ' ' + t.num : t.num;
+  const dest = t.k === 'l' ? (st(t.dest) || '—') : 'Cercanías ' + nuc(t);
+  const estado = t.k === 'c' && t.st === 'S' ? 'En andén' : t.k === 'c' && t.st === 'I' ? 'Llegando' : t.delay == null ? 'En camino' : t.delay <= 5 ? 'Puntual' : '+' + t.delay + ' min';
+  return {id: t.id, hora, tren, dest, anden: t.pl || '—', estado, c: t.delay != null && t.delay > 5 ? col(t) : '#cfe8d8'};
+}
+function openBoard(code) {
+  boardCode = code; closeDetail(); closeDrop();
+  const name = stName(code), isMine = mine?.code === code;
+  $('#board').innerHTML = `<button class="x" aria-label="Cerrar">✕</button>
+    <div class="bh"><div><small>PRÓXIMAS LLEGADAS</small><h2>${esc(name)}</h2></div><span class="clock" id="bclock"></span></div>
+    <table class="btbl"><thead><tr><th>Hora</th><th>Tren</th><th class="hide-s">Procedencia / servicio</th><th>Andén</th><th>Estado</th></tr></thead><tbody id="brows"></tbody></table>
+    <div class="bfoot"><button class="btn${isMine ? '' : ' pri'}" data-mine>${isMine ? 'Es mi estación · quitar' : 'Es mi estación'}</button>
+    <p>Trenes que se dirigen ahora a esta estación según Renfe. El andén solo lo publica Cercanías.</p></div>`;
+  $('#board').hidden = false;
+  renderBoard();
+  const s = stations[code];
+  if (s && map) map.flyTo({center: [s[2], s[1]], zoom: Math.max(map.getZoom(), 14), pitch: 50, padding: SMALL ? {bottom: innerHeight * .5} : {right: 640}, duration: 1800});
+}
+function renderBoard() {
+  if (!boardCode || $('#board').hidden) return;
+  const tb = $('#brows'); if (!tb) return;
+  const rows = arrivals(boardCode).slice(0, 12).map(boardRow);
+  if (!rows.length) { tb.innerHTML = `<tr><td colspan="5" class="bempty">Ahora mismo no hay trenes de camino a esta estación.</td></tr>`; return; }
+  if (tb.querySelector('.bempty')) tb.innerHTML = '';
+  // reutiliza filas para que solo giren las letras que cambian
+  while (tb.children.length > rows.length) tb.lastElementChild.remove();
+  rows.forEach((r, i) => {
+    let tr = tb.children[i];
+    if (!tr) { tr = document.createElement('tr'); tr.className = 'r'; tr.innerHTML = '<td><span class="flap"></span></td><td><span class="flap"></span></td><td class="hide-s"><span class="flap"></span></td><td><span class="flap"></span></td><td class="st"></td>'; tb.appendChild(tr); }
+    tr.dataset.id = r.id;
+    const f = tr.querySelectorAll('.flap');
+    flap(f[0], r.hora); flap(f[1], r.tren); flap(f[2], r.dest.toUpperCase().slice(0, 22)); flap(f[3], r.anden);
+    const s = tr.querySelector('.st'); s.textContent = r.estado; s.style.color = r.c;
+  });
+}
+function closeBoard() { boardCode = null; $('#board').hidden = true; }
+$('#board').addEventListener('click', e => {
+  if (e.target.closest('.x')) return closeBoard();
+  if (e.target.closest('[data-mine]')) {
+    mine = mine?.code === boardCode ? null : {code: boardCode, name: stName(boardCode), seen: []};
+    try { mine ? localStorage.setItem('vagonia.mine', JSON.stringify(mine)) : localStorage.removeItem('vagonia.mine'); } catch {}
+    if (mine) { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {} toast('Guardada como tu estación: te avisaremos de retrasos e incidencias mientras Vagonia esté abierta.'); }
+    renderMineChip(); return openBoard(boardCode);
+  }
+  const tr = e.target.closest('tr.r'); if (tr) { const id = tr.dataset.id; closeBoard(); select(id); }
+});
+function renderMineChip() {
+  const c = $('#mineChip');
+  if (!mine) { c.hidden = true; return; }
+  const a = data ? arrivals(mine.code) : [], n = a[0];
+  const inc = (data?.alerts || []).filter(x => x.stops.includes(mine.code)).length;
+  c.hidden = false;
+  c.innerHTML = `<small style="color:var(--mute)">Mi estación</small> <b>${esc(mine.name)}</b>${n ? ' · ' + esc(n.k === 'c' && n.st === 'S' ? 'tren en andén' : (n.eta || 'en camino')) + (n.line ? ' ' + esc(n.line) : '') : ''}${inc ? ` · ${inc} aviso${inc > 1 ? 's' : ''}` : ''}`;
+}
+$('#mineChip').addEventListener('click', () => mine && openBoard(mine.code));
+function checkMine() {
+  if (!mine || !data) return;
+  mine.seen = mine.seen || []; mine.d = mine.d || {};
+  for (const t of arrivals(mine.code)) {
+    const prev = mine.d[t.id];
+    if (t.delay != null && prev != null && t.delay >= prev + 5) notify(`${title(t)} hacia ${mine.name} acumula ahora ${fmtD(t.delay)} de retraso.`);
+    if (t.delay != null) mine.d[t.id] = t.delay;
+  }
+  for (const a of data.alerts.filter(x => x.stops.includes(mine.code))) {
+    const h = a.t.slice(0, 80);
+    if (!mine.seen.includes(h)) { if (mine.seen.length) notify(`Aviso en ${mine.name}: ${a.t.slice(0, 140)}`); mine.seen.push(h); }
+  }
+  if (!mine.seen.length) mine.seen.push('·');
+  try { localStorage.setItem('vagonia.mine', JSON.stringify(mine)); } catch {}
+}
+function stationsLayer() {
+  if (!map || !ready || map.getSource('st') || !Object.keys(stations).length) return;
+  const fs = Object.entries(stations).filter(([, v]) => v[1] && v[2]).map(([c, v]) => ({type: 'Feature', geometry: {type: 'Point', coordinates: [v[2], v[1]]}, properties: {c, n: v[0]}}));
+  map.addSource('st', {type: 'geojson', data: {type: 'FeatureCollection', features: fs}});
+  const font = map.getStyle().layers.find(l => l.type === 'symbol' && l.layout?.['text-font'])?.layout['text-font'];
+  map.addLayer({id: 'st-dot', type: 'circle', source: 'st', minzoom: 7.5, paint: {'circle-radius': ['interpolate',['linear'],['zoom'],7.5,1.6,12,4,16,7], 'circle-color': '#0a0c12', 'circle-stroke-color': '#ffc94d', 'circle-stroke-width': ['interpolate',['linear'],['zoom'],7.5,1,14,2.2], 'circle-opacity': .9}}, 'tr-glow');
+  if (font) map.addLayer({id: 'st-lbl', type: 'symbol', source: 'st', minzoom: 11.5, layout: {'text-field': ['get','n'], 'text-font': font, 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 9}, paint: {'text-color': '#ffe08a', 'text-halo-color': '#07090f', 'text-halo-width': 1.6}}, 'tr-glow');
+  map.on('mouseenter', 'st-dot', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'st-dot', () => map.getCanvas().style.cursor = '');
+  map.on('click', 'st-dot', e => { if (e.defaultPrevented) return; e.preventDefault(); openBoard(e.features[0].properties.c); });
+}
+
+// ---------- Sonido ambiente (sintetizado) ----------
+const sound = window.sound = {
+  on: false, ctx: null, nodes: null, timer: null, nextClack: 0,
+  init() {
+    if (this.ctx) return;
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = this.ctx = new C(), sr = ctx.sampleRate, len = sr * 2, buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = last * 3.5; } // ruido marrón
+    this.buf = buf;
+  },
+  start(getSpeed) {
+    this.init(); if (!this.ctx) return;
+    this.ctx.resume?.(); this.stop(true);
+    const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.buf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
+    const g = ctx.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(.35, ctx.currentTime + 1.2);
+    src.connect(lp).connect(g).connect(ctx.destination); src.start();
+    this.nodes = {src, g, lp}; this.on = true;
+    this.timer = setInterval(() => {
+      const v = Math.max(15, getSpeed() || 40) / 3.6, t = ctx.currentTime;
+      lp.frequency.setTargetAtTime(110 + v * 3, t, .5);
+      if (t >= this.nextClack) { this.clack(t); this.clack(t + 2.6 / v); this.nextClack = t + 26 / v; }
+    }, 40);
+  },
+  clack(t) {
+    const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = this.buf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 300; bp.Q.value = 1.2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+    s.connect(bp).connect(g).connect(ctx.destination); s.start(t, Math.random()); s.stop(t + .12);
+  },
+  chime() {
+    if (!this.on || !this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + .05;
+    [659.3, 523.3, 784].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f;
+      const t = t0 + i * .32; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 1.2);
+    });
+  },
+  stop(keep) {
+    clearInterval(this.timer);
+    if (this.nodes) { const {src, g} = this.nodes, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, .15); src.stop(t + .6); this.nodes = null; }
+    if (!keep) { this.on = false; document.querySelectorAll('#cabSnd,#cineSnd').forEach(b => { b.setAttribute('aria-pressed', false); b.textContent = 'Sonido'; }); }
+  },
+};
+function toggleSound(getSpeed) {
+  if (sound.on) return sound.stop();
+  sound.start(getSpeed);
+  document.querySelectorAll('#cabSnd,#cineSnd').forEach(b => { b.setAttribute('aria-pressed', true); b.textContent = 'Sonido activado'; });
+}
+$('#cabSnd').addEventListener('click', () => toggleSound(() => T.get(cab.id)?.v));
+$('#cineSnd').addEventListener('click', () => { toggleSound(() => T.get(cine.id)?.v); sound.chime(); });
 
 // ---------- Mi tren ----------
 function saveWatch() { try { watch ? localStorage.setItem('vagonia.watch', JSON.stringify(watch)) : localStorage.removeItem('vagonia.watch'); } catch {} }
@@ -629,6 +819,7 @@ function initMap() {
     window.vagonia = {map};
     // Maquetas realistas con three.js (si no cargan, se quedan las maquetas simples)
     window.__vg = {T, pos, carPoses, col, visible, CAR};
+    stationsLayer();
     import('/js/trains3d.js').then(m => {
       window.trains3d = m.init(map, window.__vg);
       map.setLayerZoomRange('tr3d', 13.3, 14.05);
@@ -765,7 +956,7 @@ function startCine() {
 }
 function stopCine() {
   if (!cine.on) return;
-  cine.on = false; cine.follow = false; clearTimeout(cine.timer);
+  cine.on = false; cine.follow = false; clearTimeout(cine.timer); sound.stop();
   document.body.classList.remove('cine');
   map.easeTo({pitch: SMALL ? 25 : 38, padding: {top: 0, bottom: 0, left: 0, right: 0}, duration: 1200});
 }
@@ -794,6 +985,7 @@ function nextShot() {
   const o = pickTrain(); if (!o) return stopCine();
   cine.id = o.d.id; cine.follow = false; cine.seen.add(o.d.id);
   $('#lt').innerHTML = shotHTML(o);
+  sound.chime();
   const bar = $('#bar'); bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run');
   const b = o.b != null ? o.b : Math.random() * 360;
   map.flyTo({center: pos(o, performance.now()), zoom: 17.6, pitch: 70, padding: {top: 0, left: 0, right: 0, bottom: Math.round(innerHeight * .38)}, bearing: b - 25, duration: 5200, curve: 1.6, essential: true});
@@ -948,6 +1140,7 @@ function frame(now) {
 // ---------- Reloj de estado ----------
 function tick() {
   if (cab.on) renderDash();
+  const bc = $('#bclock'); if (bc) bc.textContent = new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   if (cine.on && cine.id && T.has(cine.id)) {
     const o = T.get(cine.id), nums = document.querySelectorAll('#lt .m .num');
     if (nums[0]) nums[0].textContent = fmtV(o.v);
@@ -995,6 +1188,7 @@ $('#q').addEventListener('keydown', e => {
   const first = $('#rows button'); if (first) select(first.dataset.id);
 });
 document.addEventListener('click', e => {
+  const sb = e.target.closest('#rows button[data-st]'); if (sb) { closeDrop(); return openBoard(sb.dataset.st); }
   const r = e.target.closest('#rows button'); if (r) { closeDrop(); return select(r.dataset.id); }
   const fb = e.target.closest('#fast'); if (fb) return select(fb.dataset.id);
   const g = e.target.closest('[data-go]'); if (g) return select(g.dataset.go);
@@ -1018,7 +1212,7 @@ $('#detail').addEventListener('click', e => {
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
 });
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (boardCode) closeBoard(); else if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
