@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
+<link href="/assets/premium.css" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0a0c12;--glass:rgba(13,16,25,.84);--line:rgba(255,255,255,.08);--ink:#eef1f7;--mute:#8d95a9;--acc:#22b4e6;--ok:#3ddc97;--warn:#ffb020;--bad:#ff4d5e;--cer:#a3b8ff;--ld:#c4cad8;--r:18px}
 *{box-sizing:border-box;min-width:0}
@@ -47,6 +48,11 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .maplibregl-popup-tip{display:none}
 </style>
 <div id="map" aria-label="Mapa de trenes en directo"></div>
+<div id="map2d" aria-label="Mapa ligero de trenes" hidden><canvas tabindex="0" aria-label="Mapa de trenes en directo"></canvas>
+<div class="tile-note">Mapa esquemático mientras se carga el mapa base</div>
+<div class="maptools"><button data-zoom="in" aria-label="Acercar">+</button><button data-zoom="out" aria-label="Alejar">−</button></div>
+<div class="mapattrib"><span class="mapcredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></span><span class="satcredit" hidden>© NASA <a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noopener">GIBS Blue Marble</a> · Satélite general</span> · <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe CC BY 4.0</a></div>
+</div>
 <style>
 #fx{position:fixed;inset:0;z-index:1;pointer-events:none}
 #fx>div{position:absolute;left:0;right:0;pointer-events:none}
@@ -117,8 +123,8 @@ body.fs #fsBtn{display:none}
       <div class="stat"><span class="num" id="sTot">—</span><small>trenes ahora</small></div>
       <div class="stat"><span class="num" id="sC" style="color:var(--cer)">—</span><small>Cercanías</small></div>
       <div class="stat"><span class="num" id="sL">—</span><small>Larga y media</small></div>
-      <div class="stat"><span class="num" id="sP">—</span><small>puntuales</small></div>
-      <div class="stat"><span class="num" id="sD">—</span><small>retraso medio</small></div>
+      <div class="stat"><span class="num" id="sP">—</span><small>Puntuales LD/MD</small></div>
+      <div class="stat"><span class="num" id="sD">—</span><small>Retraso medio LD/MD</small></div>
     </section>
     <div class="tools">
       <div class="search">
@@ -143,6 +149,9 @@ body.fs #fsBtn{display:none}
     <button class="chip" id="mineChip" hidden></button>
     <button class="chip fast" id="fast" hidden></button>
     <button class="chip" id="bStats">Estadísticas</button>
+    <button class="chip" id="bControl">Centro de control</button>
+    <div id="mapView" role="group" aria-label="Vista del mapa"><button data-mapmode="2d" aria-pressed="false">Mapa 2D</button><button data-mapmode="sat" aria-pressed="false">Satélite</button><button data-mapmode="3d" aria-pressed="true">Relieve 3D</button></div>
+    <span class="chip" id="mapModeNote" hidden></span>
     <button class="chip" id="bRep">Repetición del día</button>
     <button class="chip" id="fxBtn" aria-pressed="true">Efectos de cine</button>
     <span class="sep" aria-hidden="true"></span>
@@ -181,7 +190,7 @@ body.fs #fsBtn{display:none}
   <section id="dList"><h2><span id="listT">Más retrasados ahora</span><small id="listC"></small></h2><ol id="rows"></ol></section>
   <section id="dAl" hidden><h2><span>Avisos de servicio</span></h2><ul id="alRows"></ul></section>
   <section id="dStats" hidden></section>
-  <p class="foot">Datos abiertos de <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a>, actualizados cada 15 segundos. Entre una actualización y otra, el movimiento de los trenes se interpola. Vagonia no es una app oficial de Renfe.</p>
+  <p class="foot">Datos abiertos de <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). Vagonia consulta cada 15 segundos; las posiciones intermedias y velocidades son estimaciones, no mediciones. Vagonia no es una app oficial de Renfe.</p>
 </aside>
 
 <style>
@@ -400,10 +409,16 @@ body.replay #repBadge{display:block}
   <button class="tbtn" id="repX">Volver al directo</button>
 </div>
 <aside id="board" hidden aria-live="polite" aria-label="Panel de llegadas"></aside>
+<aside id="controlPanel" hidden aria-label="Centro de control ferroviario"></aside>
 <aside id="detail" class="glass" hidden aria-live="polite"></aside>
 <div id="toast" role="status"></div>
 
 <script src="/js/i18n.js"></script>
+<script src="/js/quality.js"></script>
+<script src="/js/routes.js"></script>
+<script src="/js/map-lite.js"></script>
+<script src="/js/train-model.js"></script>
+<script src="/js/control.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script>
@@ -464,10 +479,11 @@ function match(t) {
 async function load() {
   if (rp.on) return;
   try {
-    const r = await fetch('/api/trenes', {cache:'no-store'});
+    const r = await fetch('/api/trenes', {cache:'no-store',...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(14000)}:{})});
     const j = await r.json();
-    if (!j || !Array.isArray(j.trains)) throw new Error('formato');
-    sampleMode = false; failing = false; lastOk = Date.now();
+    if (!r.ok || !j || !Array.isArray(j.trains) || (!j.ok?.c && !j.ok?.l)) throw new Error('formato');
+    if (!Number.isFinite(j.updated) || Date.now()-j.updated>90000 || j.updated-Date.now()>30000) throw new Error('stale');
+    if(sampleMode) T.clear(); sampleMode = false; failing = false; lastOk = j.updated;
     ingest(j);
   } catch (e) {
     failing = true;
@@ -494,30 +510,24 @@ function km(a, b) {
 }
 function ingest(j) {
   data = j; document.body.classList.remove('loading');
-  const now = performance.now(), ids = new Set();
+  const now=performance.now(), nowS=Date.now()/1000, ids=new Set();
   for (const d of j.trains) {
     ids.add(d.id);
-    const to = [d.lon, d.lat], o = T.get(d.id), ts = d.ts || Date.now() / 1000;
-    if (!o) { T.set(d.id, {d, from:to, to, t0:now, dur:1, b:null, h:[{p:to, ts}], v:null}); continue; }
-    const from = pos(o, now);
-    const far = Math.abs(from[0]-to[0]) + Math.abs(from[1]-to[1]) > 0.4; // >~40 km: salto, no animar
-    const moved = Math.abs(from[0]-to[0]) + Math.abs(from[1]-to[1]) > 0.0003;
-    // Velocidad real a partir de dos posiciones informadas por Renfe
-    const last = o.h[o.h.length - 1];
-    if (far) { o.h = []; o.v = null; }
-    else if (ts - last.ts >= 8) {
-      const dk = km(last.p, to);
-      // Si la posición no ha cambiado, esperamos a tener un minuto de datos antes de darlo por parado
-      if (dk > .02 || ts - last.ts >= 60) {
-        const v = dk / ((ts - last.ts) / 3600);
-        if (v <= 380) o.v = o.v == null ? v : o.v * .4 + v * .6;
-        o.h.push({p:to, ts});
-      }
-    }
-    if (!o.h.length) o.h.push({p:to, ts});
-    if (o.h.length > 24) o.h.shift();
-    Object.assign(o, {d, from: far ? to : from, to, t0:now, dur: sampleMode ? 1 : POLL*1.05, b: moved ? brg(from, to) : o.b});
+    const to=[d.lon,d.lat],o=T.get(d.id),ts=d.ts??null;
+    if(!o){T.set(d.id,{d,from:to,to,t0:now,dur:1,b:null,h:[{p:to,ts}],v:null,quality:sampleMode?'sample':VgQuality.fresh(d)?'fresh':'unverified',pending:null});continue;}
+    const last=o.h.at(-1),q=sampleMode?{accept:true,reset:true,v:null,state:'sample'}:VgQuality.observe(last,o.v,o.pending,d,nowS);
+    const from=pos(o,now);
+    if(o.d.trip===d.trip && o.d.service && !d.service)d.service=o.d.service;
+    o.quality=q.state;o.v=q.v;o.pending=q.pending||null;
+    if(!q.accept){const old=o.d;Object.assign(o,{d:{...d,lat:old.lat,lon:old.lon,ts:old.ts}});continue;}
+    const moved=VgQuality.km(from,to)>.03;
+    if(q.reset)o.h=[];
+    if(!o.h.length||q.history)o.h.push({p:to,ts});
+    if(o.h.length>24)o.h.shift();
+    Object.assign(o,{d,from:q.reset?to:from,to,t0:now,dur:sampleMode||q.reset?1:POLL*1.05,b:moved&&!q.reset?brg(from,to):q.reset?null:o.b});
   }
+  // Other panels and map use the same validated positions; a suspicious fix is never reused as accepted GPS.
+  j.trains=j.trains.map(t=>T.get(t.id)?.d||t);
   for (const id of T.keys()) if (!ids.has(id)) T.delete(id);
   if (sel && !T.has(sel)) closeDetail();
   checkWatch(); checkMine();
@@ -525,19 +535,20 @@ function ingest(j) {
   renderStats(); renderLists(); renderAlerts(); renderBoard(); renderMineChip();
   if (!$('#drop').hidden && $('#drop').dataset.v === 'stats') renderStatsView();
   if (sel) renderDetail();
+  if(!$('#controlPanel').hidden)renderControl();
 }
 
 // ---------- Panel ----------
 function renderStats() {
   const all = data.trains, c = all.filter(t => t.k === 'c'), l = all.filter(t => t.k === 'l');
-  const withD = all.filter(t => t.delay != null);
+  const withD = l.filter(t => t.delay != null);
   $('#sTot').textContent = all.length.toLocaleString('es');
   $('#sC').textContent = data.ok.c ? c.length : '—';
   $('#sL').textContent = data.ok.l ? l.length : '—';
   $('#sP').textContent = withD.length ? Math.round(100 * withD.filter(t => t.delay <= 5).length / withD.length) + '%' : '—';
   $('#sD').textContent = withD.length ? Math.round(withD.reduce((s,t) => s + Math.max(0,t.delay), 0) / withD.length) + ' min' : '—';
   let best = null;
-  for (const o of T.values()) if (o.v != null && o.v >= 4 && (!best || o.v > best.v)) best = o;
+  for (const o of T.values()) if (o.quality==='fresh' && o.v != null && o.v >= 4 && VgQuality.fresh(o.d) && (!best || o.v > best.v)) best = o;
   const f = $('#fast');
   f.hidden = !best;
   if (best) { f.dataset.id = best.d.id; f.innerHTML = `<small>Más rápido</small><span class="num">${Math.round(best.v)} km/h</span><small>${esc(title(best.d))}</small>`; }
@@ -549,6 +560,7 @@ function renderStats() {
   if (sampleMode) msgs.push('Vista previa con datos reales de Renfe capturados el ' + SAMPLE_AT + '. Publicada en Vercel, Vagonia se actualiza en directo.');
   if (!sampleMode && !data.ok.c) msgs.push('Los datos de Cercanías no responden ahora mismo.');
   if (!sampleMode && !data.ok.l) msgs.push('Los datos de larga y media distancia no responden ahora mismo.');
+  if (!sampleMode && Object.values(data.quality?.feeds||{}).some(x=>x.state==='stale'||x.state==='future')) msgs.push('Hay fuentes desactualizadas; revisa la hora de los datos.');
   b.hidden = !msgs.length; b.textContent = msgs.join(' ');
 }
 function row(t) {
@@ -587,9 +599,37 @@ function renderMine() {
 }
 
 // ---------- Ficha del tren ----------
+const routeCache=new Map();
+let selectedRoute=null;
+const roleLabel={past:'Parada anterior',current:'Estación actual',next:'Próxima estación',future:'Parada posterior',reported:'Parada informada'};
+function refreshRoute(t){
+  if(sampleMode||rp.on)return;
+  const key=t.id+'|'+(t.trip||'')+'|'+(t.next||t.stop||''), old=routeCache.get(key);
+  if(old && (old.loading||Date.now()-old.at<60000))return;
+  const entry={loading:true,at:Date.now(),result:old?.result};routeCache.set(key,entry);
+  for(const [k,v] of routeCache)if(Date.now()-v.at>600000)routeCache.delete(k);
+  const q=new URLSearchParams({k:t.k,num:t.num,trip:t.trip||'',stop:t.next||t.stop||'',day:VgRoutes.serviceDay((t.ts||Date.now()/1000)*1000)});
+  fetch('/api/recorrido?'+q,{...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(16000)}:{})}).then(r=>r.ok?r.json():Promise.reject(new Error('route'))).then(j=>{entry.result=j;if(j.scheduled?.service){const o=T.get(t.id);if(o)o.d.service=j.scheduled.service;}}).catch(()=>entry.result={scheduleStatus:'unavailable'}).finally(()=>{entry.loading=false;if(sel===t.id)renderDetail();});
+}
+function routePanel(t){
+  const key=t.id+'|'+(t.trip||'')+'|'+(t.next||t.stop||''), entry=routeCache.get(key);
+  const r=VgRoutes.routeData(t,entry?.result,stations);selectedRoute=r;
+  drawRoute3d();
+  const desc=r.full?'Horario programado de Renfe y actualizaciones disponibles':entry?.loading?'Consultando el horario completo de Renfe…':'Horario completo no disponible; solo paradas publicadas por Renfe';
+  const geom=r.coords.length>1?(r.schematic?' · Trazado esquemático entre estaciones':' · Trazado publicado de la ruta'):'';
+  const items=r.rows.map(x=>'<li data-role="'+esc(x.role)+'"><i></i><div><strong>'+esc(x.name||stName(x.id))+'</strong><small>'+esc(x.relationship==='SKIPPED'?'Sin parada':roleLabel[x.role]||'Parada informada')+'</small><div class="vg-times"><span>Programada <b>'+esc(x.scheduled||'—')+'</b></span><span>Actualizada <b>'+esc(x.actual||'—')+'</b></span></div></div></li>').join('');
+  return '<section class="vg-route"><h3>Recorrido ferroviario</h3><p>'+esc(desc)+'</p>'+(geom?'<p>'+esc(geom.slice(3))+'</p>':'')+(items?'<ol class="vg-route-list">'+items+'</ol>':'<p>Sin paradas informadas</p>')+(r.coords.length>1?'<button class="btn" data-fitroute style="width:100%;margin-top:8px">Ver recorrido en el mapa</button>':'')+'</section>';
+}
+function drawRoute3d(){
+ if(!map||!ready||!map.getSource('journey'))return;
+ const r=selectedRoute;
+ map.getSource('journey').setData({type:'FeatureCollection',features:r?.coords?.length>1?[{type:'Feature',geometry:{type:'LineString',coordinates:r.coords},properties:{schematic:r.schematic}}]:[]});
+}
 function renderDetail() {
   const o = T.get(sel); if (!o) return;
+  const target=$('#detail'), scroll=target.scrollTop, routeScroll=target.querySelector('.vg-route-list')?.scrollTop||0;
   const t = o.d, c = col(t);
+  refreshRoute(t);
   const kind = t.k === 'c' ? 'Cercanías ' + nuc(t) + (t.line ? ' · línea ' + t.line : '') : 'Larga y media distancia';
   const dTxt = t.delay == null ? (t.k === 'c' ? 'Sin dato' : '—') : fmtD(t.delay);
   const dSub = t.delay == null ? 'Renfe no publica el retraso de este tren ahora mismo' : t.delay <= 5 ? 'Circula en hora' : 'de retraso acumulado';
@@ -610,11 +650,13 @@ function renderDetail() {
     <h2>${esc(title(t))}</h2>
     <p class="route">${esc(t.k === 'l' ? where(t) : 'Tren ' + t.num + ' de Cercanías')}</p>
     <div class="delay" style="--c:${c}"><span class="num">${esc(dTxt)}</span><small>${esc(dSub)}</small></div>
-    ${track}
+    <section class="vg-model"><strong>${esc(VgModels.M[VgModels.key(t)].label)}</strong>${VgModels.illustration(t)}<small>${t.series?'Serie comunicada: '+esc(t.series)+' · ':''}Representación visual de la familia, no de la composición exacta</small></section>
+    ${routePanel(t)}
     <div class="facts">
-      <div><small>Velocidad</small><b class="num" style="font-size:20px">${esc(fmtV(o.v))}</b></div>
+      <div><small>Velocidad estimada GPS</small><b class="num" style="font-size:20px">${esc(o.quality==='jump'||o.quality==='unverified'?'Sin dato':fmtV(o.v))}</b></div>
       <div><small>Accesible</small>${t.acc == null ? 'Sin dato' : t.acc ? 'Sí' : 'No'}</div>
     </div>
+    <div class="vg-quality"><b>${esc(o.quality==='jump'?'Posición incoherente · última válida':o.quality==='reanchored'?'Posición corregida':VgQuality.fresh(t)?'Posición actualizada':'Hora de posición no confirmada')}</b><span>${t.ts?esc(new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(t.ts*1000))):'Sin dato'}</span></div>
     <div class="acts">
       <button class="btn pri" data-close>Ver de cerca</button>
       <button class="btn" data-cab>Vista de cabina</button>
@@ -622,7 +664,7 @@ function renderDetail() {
       <button class="btn" data-follow aria-pressed="${follow}">${follow ? 'Siguiendo en el mapa' : 'Seguir en el mapa'}</button>
       <button class="btn" data-watch aria-pressed="${watching}">${watching ? 'Es mi tren · te avisaré si se retrasa' : 'Es mi tren: avísame si se retrasa'}</button>
     </div>`;
-  $('#detail').hidden = false;
+  target.hidden=false;target.scrollTop=scroll;if(target.querySelector('.vg-route-list'))target.querySelector('.vg-route-list').scrollTop=routeScroll;
 }
 function select(id, fly = true) {
   if (boardCode) closeBoard();
@@ -630,10 +672,11 @@ function select(id, fly = true) {
   const o = T.get(id); if (!o) return;
   renderDetail();
   if (fly) $('#detail .x')?.focus({preventScroll: true});
-  if (fly && map && ready) map.flyTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 11 : 8.5), speed: 1.4, padding: SMALL ? {top: $('#top').offsetHeight + 10, bottom: innerHeight*.5} : {top: $('#top').offsetHeight + 10, right: 370}});
+  if(fly&&mapMode!=='3d')lite.setView(pos(o,performance.now()),Math.max(lite.zoom,o.d.k==='c'?10:8));
+  if (fly && map && ready && mapMode==='3d') map.flyTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), o.d.k === 'c' ? 11 : 8.5), speed: 1.4, padding: SMALL ? {top: $('#top').offsetHeight + 10, bottom: innerHeight*.5} : {top: $('#top').offsetHeight + 10, right: 370}});
   if (SMALL) $('#panel').classList.remove('open');
 }
-function closeDetail() { sel = null; follow = false; $('#detail').hidden = true; if (map && !cine.on) map.easeTo({padding: {top: 0, left: 0, right: 0, bottom: 0}, duration: 600}); }
+function closeDetail() { sel = null; follow = false; selectedRoute=null;drawRoute3d(); $('#detail').hidden = true; if (map && !cine.on && mapMode==='3d') map.easeTo({padding: {top: 0, left: 0, right: 0, bottom: 0}, duration: 600}); }
 
 // ---------- Estaciones y panel de llegadas ----------
 let boardCode = null, mine = null;
@@ -674,7 +717,8 @@ function openBoard(code) {
   renderBoard();
   $('#board .x')?.focus({preventScroll: true});
   const s = stations[code];
-  if (s && map) map.flyTo({center: [s[2], s[1]], zoom: Math.max(map.getZoom(), 14), pitch: 50, padding: SMALL ? {bottom: innerHeight * .5} : {right: 640}, duration: 1800});
+  if(s&&mapMode!=='3d')lite.setView([s[2],s[1]],Math.max(lite.zoom,12));
+  if (s && map && ready && mapMode==='3d') map.flyTo({center: [s[2], s[1]], zoom: Math.max(map.getZoom(), 14), pitch: 50, padding: SMALL ? {bottom: innerHeight * .5} : {right: 640}, duration: 1800});
 }
 function renderBoard() {
   if (!boardCode || $('#board').hidden) return;
@@ -806,7 +850,7 @@ function replayStep(now) {
   if (now - rp.lastUi > 400) {
     rp.lastUi = now;
     data = {updated: rp.t * 1000, ok: {c: true, l: true}, trains: [...T.values()].map(o => o.d), alerts: [], cancelled: a.n || 0};
-    renderStats(); renderLists();
+    renderStats(); renderLists();if(!$('#controlPanel').hidden)renderControl();
     $('#repTime').textContent = hm(rp.t);
     $('#repRange').value = Math.round(1000 * (rp.t - S[0].t) / (span || 1));
   }
@@ -862,6 +906,55 @@ async function renderStatsView() {
   } catch { const ch = $('#dayChart'); if (ch) ch.innerHTML = '<small>No se han podido cargar los datos de la jornada.</small>'; }
 }
 $('#bStats').addEventListener('click', () => { $('#drop').hidden || $('#drop').dataset.v !== 'stats' ? openDrop('stats') : closeDrop(); });
+
+// ---------- Centro de control ferroviario ----------
+let controlZone='all', controlHistory=null, historyAt=0, historyPending=null;
+const qualityWord={fresh:'Actualizada',stale:'Desactualizada',future:'Hora incoherente',offline:'Sin conexión',unknown:'Hora no informada'};
+function fmtMetric(v,suffix=''){return Number.isFinite(v)?Math.round(v)+suffix:'—';}
+function controlOpen(){
+ closeDrop();closeBoard();if(sel)closeDetail();setMenu(false);$('#controlPanel').hidden=false;renderControl();
+}
+function controlClose(){$('#controlPanel').hidden=true;}
+function densitySvg(rows){
+ const cells=VgControl.cells(rows),max=Math.max(1,...cells.map(x=>x.n)),W=480,H=270,
+ X=x=>20+(x+10.5)*29,Y=y=>15+(44.6-y)*29;
+ const region=[[-9.5,43],[-8.9,43.7],[-7.5,43.8],[-1.8,43.4],[.9,42.85],[3.3,42.4],[3.1,41.9],[2.15,41.35],[.4,40.5],[.06,38.85],[-.65,38.2],[-1.4,37.5],[-3.1,36.73],[-5.65,36.0],[-7.35,37.15],[-7,39.0],[-6.84,42.0],[-8.8,42.0],[-9.5,43]].map(v=>X(v[0])+','+Y(v[1])).join(' ');
+ let points=cells.filter(q=>q.x>=-10.5&&q.x<=5&&q.y>=35.8&&q.y<=44.5).map(q=>'<circle cx="'+X(q.x)+'" cy="'+Y(q.y)+'" r="'+(3+17*Math.sqrt(q.n/max))+'" fill="#22b4e6" fill-opacity="'+(.27+.5*q.n/max)+'" stroke="#8bdaf0" stroke-opacity=".6"><title>'+q.n+' trenes</title></circle>').join('');
+ const labels=VgControl.zones.filter(x=>['Madrid','Barcelona','Valencia','Sevilla','Bilbao','Asturias','Galicia'].includes(x[0])).map(([n,a,o])=>'<text x="'+X(o)+'" y="'+(Y(a)-4)+'" fill="#b9c9d8" font-size="9" text-anchor="middle">'+esc(n)+'</text>').join('');
+ return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Mapa esquemático de densidad ferroviaria"><defs><pattern id="vg-grid" width="29" height="29" patternUnits="userSpaceOnUse"><path d="M29 0H0V29" fill="none" stroke="#203247" stroke-width=".65"/></pattern></defs><rect width="100%" height="100%" fill="url(#vg-grid)"/><polygon points="'+region+'" fill="#172c3c" stroke="#4b667a" stroke-width="1"/>'+points+labels+'<text x="12" y="258" fill="#819cae" font-size="10">Celdas de 0,5° · Máx. '+max+'</text></svg>';
+}
+function renderHistory(){
+ const box=$('#vgc-chart');if(!box)return;
+ if(!controlHistory){box.innerHTML='<p>Cargando historial…</p>';return;}
+ const data=VgControl.history(controlHistory.s,controlZone);
+ if(data.length<2){box.innerHTML='<p>No hay suficientes capturas guardadas para esta zona</p>';return;}
+ const points=data.filter(x=>x.avg!=null),max=Math.max(1,...points.map(x=>x.avg)),W=680,H=175,t0=data[0].t,t1=data.at(-1).t,X=t=>46+(W-72)*(t-t0)/Math.max(1,t1-t0),Y=v=>14+(H-42)*(1-v/max);
+ const seg=[];let current=[];
+ for(const a of data){if(a.avg==null){if(current.length)seg.push(current);current=[];}else current.push(a);}
+ if(current.length)seg.push(current);
+ const lines=seg.map(a=>'<path d="'+a.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.avg).toFixed(1)).join(' ')+'" fill="none" stroke="#f8a839" stroke-width="2.8"/>').join('');
+ const dots=points.map(a=>'<circle cx="'+X(a.t)+'" cy="'+Y(a.avg)+'" r="2.5" fill="#f8a839"><title>'+esc(hm(a.t)+' · '+fmtMetric(a.avg,' min')+' · '+a.known+' trenes con dato')+'</title></circle>').join('');
+ box.innerHTML=points.length?'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolución del retraso medio"><path d="M46 14V147H655" fill="none" stroke="#355169"/><path d="M46 80H655" stroke="#294456" stroke-dasharray="3 5"/><text fill="#9aafbe" font-size="10" x="6" y="18">'+Math.ceil(max)+' min</text><text x="10" y="150" fill="#9aafbe" font-size="10">0</text>'+lines+dots+'<text x="46" y="166" fill="#9aafbe" font-size="10">'+esc(hm(t0))+'</text><text x="652" y="166" text-anchor="end" fill="#9aafbe" font-size="10">'+esc(hm(t1))+'</text></svg><p>Promedio positivo de los retrasos informados · '+points.length+' capturas con datos</p>':'<p>No se publicaron retrasos para esta zona en las capturas guardadas</p>';
+}
+async function loadControlHistory(){
+ if(historyPending)return historyPending;
+ if(controlHistory&&Date.now()-historyAt<120000){renderHistory();return;}
+ historyPending=(async()=>{try{const ds=await getDays();controlHistory=ds.length?await getDay(ds.at(-1)):{s:[]};}catch{controlHistory={s:[]};}historyAt=Date.now();renderHistory();})();
+ try{await historyPending;}finally{historyPending=null;}
+}
+function renderControl(){
+ const el=$('#controlPanel');if(el.hidden||!data)return;
+ const scroll=el.scrollTop,all=data.trains,rows=VgControl.groups(all),selected=controlZone==='all'?all:all.filter(t=>VgControl.zone(t)===controlZone),m=VgControl.metrics(selected),q=data.quality||{},jumps=[...T.values()].filter(o=>o.quality==='jump').length;
+ const labels={c:'Posiciones Cercanías',l:'Posiciones larga y media',updates:'Horarios Cercanías',alerts:'Avisos de servicio'};
+ const feeds=Object.entries(q.feeds||{}).map(([k,v])=>'<div class="vgc-row"><span>'+esc(labels[k]||k)+'</span><span class="vgc-feed" style="color:'+(v.state==='fresh'?'#64e2a8':v.state==='unknown'?'#9db4c5':'#ffd36a')+'">'+esc(qualityWord[v.state]||'Sin dato')+(v.sourceTs?' · '+esc(hm(v.sourceTs)):'')+'</span></div>').join('');
+ const areas=['all',...new Set([...VgControl.zones.map(x=>x[0]),...rows.map(x=>x.name)])], opt=areas.map(x=>'<option value="'+esc(x)+'" '+(x===controlZone?'selected':'')+'>'+esc(x==='all'?'Todas las zonas':x)+'</option>').join('');
+ const rowHtml=rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.count+'</td><td>'+x.known+'</td><td style="color:#ffb020">'+fmtMetric(x.avg)+'</td><td>'+fmtMetric(x.pct,'%')+'</td></tr>').join('');
+ el.innerHTML='<div class="vgc-head"><div><h2>Centro de control ferroviario</h2><small>'+esc(rp.on?'Repetición · datos guardados, no en directo':sampleMode?'Vista previa · datos de muestra':'Datos Renfe · '+hm(data.updated/1000))+'</small></div><button class="vgc-close" data-control-close>Cerrar</button></div><div class="vgc-kpis"><div><span class="num">'+m.count+'</span><small>Trenes con posición</small></div><div><span class="num">'+m.c+'</span><small>Cercanías</small></div><div><span class="num">'+m.l+'</span><small>Larga y media</small></div><div><span class="num">'+fmtMetric(m.avg,' min')+'</span><small>Retraso medio informado</small></div><div><span class="num">'+m.known+'/'+m.count+'</span><small>Trenes con retraso informado</small></div></div><div class="vgc-grid"><section class="vgc-box vgc-density"><h3>Densidad de trenes</h3><p>Posiciones publicadas, agrupadas en celdas aproximadas</p>'+densitySvg(selected)+'</section><section class="vgc-box"><h3>Situación por zona</h3><p>Zona aproximada por proximidad al núcleo ferroviario · Solo retrasos disponibles</p><div class="vgc-table"><table class="vgc-data"><thead><tr><th>Zona</th><th>Trenes</th><th>Con dato</th><th>Retraso min</th><th>Puntuales</th></tr></thead><tbody>'+rowHtml+'</tbody></table></div></section><section class="vgc-box"><h3>Calidad de las fuentes</h3><p>Hora de origen, no de descarga</p>'+(feeds||'<p>Sin metadatos de origen en esta captura</p>')+'<div class="vgc-row"><span>Posiciones antiguas descartadas</span><strong>'+ (q.stale??'—')+'</strong></div><div class="vgc-row"><span>Saltos GPS en cuarentena</span><strong>'+jumps+'</strong></div><div class="vgc-row"><span>Registros inválidos o futuros</span><strong>'+ (q.invalid!=null?q.invalid+(q.future||0):'—')+'</strong></div></section><section class="vgc-box vgc-history"><div class="vgc-chart-head"><h3>Evolución del retraso medio</h3><select id="vgc-zone" aria-label="Zona del histórico">'+opt+'</select></div><p>Capturas reales de la jornada cada 10 minutos · No es un pronóstico</p><div id="vgc-chart"></div></section></div><p class="vgc-caption">Renfe Data · CC BY 4.0 · Los indicadores excluyen los datos que Renfe no publica</p>';
+ el.scrollTop=scroll;renderHistory();if(!controlHistory||Date.now()-historyAt>=120000)loadControlHistory();
+}
+$('#bControl').addEventListener('click',()=>$('#controlPanel').hidden?controlOpen():controlClose());
+$('#controlPanel').addEventListener('click',e=>{if(e.target.closest('[data-control-close]'))controlClose();});
+$('#controlPanel').addEventListener('change',e=>{if(e.target.id==='vgc-zone'){controlZone=e.target.value;renderControl();}});
 
 // ---------- Sonido ambiente (sintetizado) ----------
 const sound = window.sound = {
@@ -1002,16 +1095,37 @@ async function toggleWatch() {
 }
 
 // ---------- Mapa ----------
-let map = null, ready = false;
+let map = null, ready = false, mapMode='3d', mapFailed=false, lastLite=0;
+const lite=new VgLiteMap($('#map2d'),id=>select(id,false),()=>{if(follow){follow=false;if(sel)renderDetail();}});
+function switchMap(mode,automatic=false){
+ if(mode==='3d'&&(mapFailed||!map||!ready)){if(!automatic)toast('Relieve 3D no disponible en este navegador');mode='2d';}
+ if(mapMode==='3d'&&map&&ready&&mode!=='3d'){if(cab.on)stopCab();if(cine.on)stopCine();const c=map.getCenter();lite.setView([c.lng,c.lat],map.getZoom());}
+ if(mode==='3d'&&mapMode!=='3d'&&map&&ready){map.jumpTo({center:lite.center,zoom:lite.zoom,pitch:35,bearing:0});}
+ mapMode=mode;$('#map2d').hidden=mode==='3d';$('#map').style.visibility=mode==='3d'?'visible':'hidden';
+ document.body.classList.toggle('map-lite',mode!=='3d');lite.setMode(mode);
+ for(const b of document.querySelectorAll('[data-mapmode]')){b.setAttribute('aria-pressed',String(b.dataset.mapmode===mode));if(b.dataset.mapmode==='3d')b.disabled=mapFailed;}
+ const note=$('#mapModeNote');note.hidden=!(mapFailed||mode==='sat');note.textContent=mode==='sat'?'Satélite general NASA Blue Marble':mapFailed?'Mapa 2D activo automáticamente':'';
+ if(mode==='3d'){map.resize();if(!map.getSource('terrain-dem')){try{map.addSource('terrain-dem',{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:14,encoding:'terrarium',attribution:'Terrain Tiles © Mapzen · SRTM'});}catch{}}updateTerrain();}
+}
+function updateTerrain(){
+ if(mapMode!=='3d'||!map||!ready||!map.getSource('terrain-dem'))return;
+ // Preserve existing near-ground train maquettes: relief is for the regional view.
+ const z=map.getZoom(), want=z>=5&&z<13.2;
+ try{if(want&&!map.getTerrain()){map.setProjection({type:'mercator'});map.setTerrain({source:'terrain-dem',exaggeration:1.15});}else if(!want&&map.getTerrain()){map.setTerrain(null);if(z<5)map.setProjection({type:'globe'});}}catch{}
+}
+function fallbackMap(){mapFailed=true;const wasReady=map&&ready; if(wasReady){try{const c=map.getCenter();lite.setView([c.lng,c.lat],map.getZoom());}catch{}if(cab.on){cab.on=false;document.body.classList.remove('cab');sound.stop();}if(cine.on){cine.on=false;clearTimeout(cine.timer);document.body.classList.remove('cine');sound.stop();}}ready=false;try{map?.remove();}catch{}map=null;switchMap('2d',true);}
+$('#mapView').addEventListener('click',e=>{const b=e.target.closest('[data-mapmode]');if(!b)return;switchMap(b.dataset.mapmode);if(menuMQ.matches)setMenu(false);});
+
 const sharedView = /^#\d/.test(location.hash); // enlace con una vista concreta del mapa
 function initMap() {
-  if (!window.maplibregl) { $('#map').innerHTML = '<div id="mapFail">No se ha podido cargar el mapa. Revisa tu conexión y recarga la página.</div>'; return; }
+  if (!window.maplibregl) { fallbackMap(); return; }
   map = new maplibregl.Map({
     container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
     ...(sharedView ? {} : {center: [-12, 30], zoom: 1.35, pitch: 0, bearing: 0}), minZoom: 1, maxZoom: 19.5, maxPitch: 85, attributionControl: false, hash: true,
   });
   map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Trenes: <a href="https://data.renfe.com" target="_blank">Renfe</a> · Vías: <a href="https://www.openrailwaymap.org" target="_blank">OpenRailwayMap</a>'}), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
+  map.getCanvas().addEventListener('webglcontextlost',()=>fallbackMap());
   map.on('dragstart', () => { if (cab.on) stopCab(); if (cine.on) stopCine(); if (follow) { follow = false; if (sel) renderDetail(); } });
   map.on('wheel', () => { if (cine.on) stopCine(); });
   map.on('style.load', () => { try { map.setProjection({type: 'globe'}); } catch {} });
@@ -1095,10 +1209,15 @@ function initMap() {
       map.on('mouseleave', L, () => { map.getCanvas().style.cursor = ''; pop.remove(); });
       map.on('click', L, e => { e.preventDefault(); pop.remove(); select(e.features[0].properties.id, false); });
     }
+    map.addSource('journey',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'journey-exact',type:'line',source:'journey',filter:['==',['get','schematic'],false],paint:{'line-color':'#39c9f4','line-width':3.5,'line-opacity':.88}});
+    map.addLayer({id:'journey-schematic',type:'line',source:'journey',filter:['==',['get','schematic'],true],paint:{'line-color':'#39c9f4','line-width':3.5,'line-dasharray':[2,2],'line-opacity':.85}});
     ready = true;
     window.vagonia = {map};
+    map.on('zoomend',updateTerrain);switchMap(mapMode);
+    drawRoute3d();
     // Maquetas realistas con three.js (si no cargan, se quedan las maquetas simples)
-    window.__vg = {T, pos, carPoses, col, visible, CAR};
+    window.__vg = {T,pos,carPoses,col,visible,CAR,modelKey};
     stationsLayer();
     import('/js/trains3d.js').then(m => {
       window.trains3d = m.init(map, window.__vg);
@@ -1120,9 +1239,8 @@ function initMap() {
       if (best) select(best, false);
     });
     if (!sharedView) { const spin = () => { if (entered) return; map.easeTo({center: [map.getCenter().lng + 12, 30], duration: 3000, easing: x => x}); }; spin(); map.on('moveend', function f() { if (entered) map.off('moveend', f); else spin(); }); } // acceso para depurar desde la consola
-    requestAnimationFrame(frame);
     // Entrada: desde lejos hasta España, con la cámara inclinada
-    if (entered) flyIn();
+    if (entered&&mapMode==='3d') flyIn();
   });
 }
 // Colores propios sobre el mapa base
@@ -1189,7 +1307,7 @@ function themeMap() {
 // ---------- Vista de cabina ----------
 const cab = {on: false, id: null, b: null};
 function startCab(id) {
-  const o = T.get(id); if (!o || !map) return;
+  const o=T.get(id);if(!o)return;if(mapFailed||!map||!ready)return toast('Vista de cabina necesita el mapa 3D');if(mapMode!=='3d')switchMap('3d');
   if (cine.on) stopCine();
   cab.on = true; cab.id = id; cab.b = o.b ?? map.getBearing();
   follow = false; closeDetail(); closeDrop();
@@ -1229,7 +1347,8 @@ $('#cabX').addEventListener('click', stopCab);
 // ---------- Modo cine ----------
 const cine = {on: false, id: null, follow: false, timer: null, seen: new Set()};
 function startCine() {
-  if (!map || !ready || !T.size) return toast('Todavía no hay trenes cargados.');
+  if (!T.size) return toast('Todavía no hay trenes cargados.');
+  if(mapFailed||!map||!ready)return toast('Modo cine necesita el mapa 3D');if(mapMode!=='3d')switchMap('3d');
   cine.on = true; document.body.classList.add('cine'); closeDetail();
   if (SMALL) $('#panel').classList.remove('open');
   nextShot();
@@ -1288,7 +1407,7 @@ function behind(o, cur) {
 }
 
 // ---------- Maquetas 3D ----------
-const CAR = {l: {n: 8, len: 25}, c: {n: 5, len: 20}};
+const CAR=VgModels.M, modelKey=t=>VgModels.key(t);
 // Posición de cada vagón a lo largo de la vía recorrida (de la cabeza hacia atrás)
 function carPoses(o, head, mpp) {
   const lat0 = head[1], kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
@@ -1301,7 +1420,7 @@ function carPoses(o, head, mpp) {
     if (Math.hypot(m[0] - l[0], m[1] - l[1]) > 3) path.push(m);
   }
   const Sw = Math.min(8, Math.max(1.15, mpp * 2.2)), Sl = Math.min(2.5, Math.max(1, mpp / 2));
-  const spec = CAR[o.d.k], L = spec.len * Sl, G = 1.6 * Sl;
+  const spec = CAR[modelKey(o.d)], L = spec.len * Sl, G = 1.6 * Sl;
   const need = spec.n * (L + G) + 5;
   let total = 0; for (let i = 1; i < path.length; i++) total += Math.hypot(path[i][0] - path[i-1][0], path[i][1] - path[i-1][1]);
   if (total < need) {
@@ -1324,7 +1443,7 @@ function carPoses(o, head, mpp) {
 }
 function train3D(o, head, mpp, out) {
   const P = carPoses(o, head, mpp), {toM, toLL, Sw, L} = P;
-  const W = 3.1 * Sw, H = 4.1 * Sw, id = o.d.id, c = col(o.d);
+  const spec=CAR[modelKey(o.d)],W=spec.W*Sw,H=spec.H*Sw,id=o.d.id,c=spec.color;
   const box = (A, B, w, base, h, color, nose) => {
     const ux = B[0]-A[0], uy = B[1]-A[1], ul = Math.hypot(ux, uy) || 1, nx = -uy / ul * w / 2, ny = ux / ul * w / 2;
     let ring;
@@ -1386,7 +1505,7 @@ function enter() {
   entered = true;
   if (fsOK) goFull();
   $('#intro').classList.add('hide'); document.body.classList.remove('intro');
-  if (map && ready && !(wantTrain && T.has(wantTrain))) flyIn();
+  if (map && ready && mapMode==='3d' && !(wantTrain && T.has(wantTrain))) flyIn();
   if (wantTrain && T.has(wantTrain)) { ingest.opened = true; setTimeout(() => select(wantTrain), 600); }
 }
 $('#enter').addEventListener('click', enter);
@@ -1396,7 +1515,16 @@ $('#enter').focus();
 let lastDraw = 0, lastTrail = 0, last3d = 0, had3d = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!ready || now - lastDraw < 40 || document.hidden) return;
+  if(document.hidden)return;
+  if(mapMode!=='3d'){
+    if(now-lastLite<90)return;lastLite=now;
+    if(rp.on)replayStep(now);
+    const markers=[];
+    for(const o of T.values())if(visible(o.d)){const p=pos(o,now);markers.push({id:o.d.id,k:o.d.k,c:col(o.d),p,b:o.b,selected:o.d.id===sel,label:title(o.d)});if(follow&&o.d.id===sel)lite.setView(p);}
+    lite.draw(markers,selectedRoute);
+    return;
+  }
+  if (!ready || now - lastDraw < 40) return;
   lastDraw = now;
   const fs = [];
   for (const o of T.values()) {
@@ -1457,10 +1585,11 @@ function tick() {
   }
   const l = $('#live'), a = $('#age');
   if (!data) return;
-  const s = Math.round((Date.now() - lastOk) / 1000);
-  l.classList.toggle('off', sampleMode || failing);
-  a.textContent = sampleMode ? 'Vista previa · datos de muestra'
-    : failing ? 'Reconectando… última actualización hace ' + s + ' s'
+  const s = Math.max(0,Math.round((Date.now()-lastOk)/1000));
+  l.classList.toggle('off', sampleMode || failing || s>60);
+  if(!sampleMode&&s>60){let changed=false;for(const o of T.values())if(!VgQuality.fresh(o.d)&&o.quality!=='unverified'){o.v=null;o.quality='unverified';if(o.d.id===sel)changed=true;}if(changed)renderDetail();$('#fast').hidden=true;}
+  a.textContent = rp.on ? 'Repetición · datos guardados, no en directo' : sampleMode ? 'Vista previa · datos de muestra'
+    : failing || s>60 ? 'Reconectando… última actualización hace ' + s + ' s'
     : 'En directo · actualizado hace ' + (s < 2 ? 'un momento' : s + ' s');
 }
 
@@ -1499,9 +1628,9 @@ menuMQ.addEventListener('change', () => setMenu(false));
 new ResizeObserver(() => document.documentElement.style.setProperty('--topH', $('#top').offsetHeight + 'px')).observe($('#top'));
 $('#places').addEventListener('click', e => {
   if (e.target.closest('#cineBtn')) return startCine();
-  const b = e.target.closest('button[data-p]'); if (!b || !map) return;
-  const p = PLACES[+b.dataset.p]; follow = false;
-  map.flyTo({center: p[1], zoom: p[2], speed: 1.3});
+  const b=e.target.closest('button[data-p]');if(!b)return;
+  const p=PLACES[+b.dataset.p];follow=false;
+  if(mapMode==='3d'&&map&&ready)map.flyTo({center:p[1],zoom:p[2],speed:1.3});else lite.setView(p[1],p[2]);
 });
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
   F.k = b.dataset.k;
@@ -1512,7 +1641,7 @@ $('#late').addEventListener('change', e => { F.late = e.target.checked; renderLi
 $('#q').addEventListener('input', e => { F.q = e.target.value.trim(); renderLists(); });
 $('#q').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
-  const first = $('#rows button'); if (first) select(first.dataset.id);
+  const first = $('#rows button'); if(first){if(first.dataset.st){closeDrop();openBoard(first.dataset.st);}else select(first.dataset.id);}
 });
 document.addEventListener('click', e => {
   const sb = e.target.closest('#rows button[data-st]'); if (sb) { closeDrop(); return openBoard(sb.dataset.st); }
@@ -1525,8 +1654,15 @@ $('#detail').addEventListener('click', e => {
   if (e.target.closest('.x')) return closeDetail();
   if (e.target.closest('[data-cab]')) return startCab(sel);
   if (e.target.closest('[data-share]')) return shareTrain(sel);
+  if(e.target.closest('[data-fitroute]')){const coords=selectedRoute?.coords;if(!coords?.length)return;const lon=coords.map(x=>x[0]),lat=coords.map(x=>x[1]),a=[Math.min(...lon),Math.min(...lat)],b=[Math.max(...lon),Math.max(...lat)];follow=false;
+    if(mapMode==='3d'&&map&&ready)map.fitBounds([a,b],{padding:{top:150,bottom:100,left:45,right:SMALL?45:370},maxZoom:12,duration:900});
+    else {const center=[(a[0]+b[0])/2,(a[1]+b[1])/2],span=Math.max(.02,b[0]-a[0],(b[1]-a[1])*1.5);lite.setView(center,Math.min(12,Math.max(4,Math.log2(360/span)+Math.log2(Math.max(1,innerWidth/960)))));}
+    return;
+  }
   if (e.target.closest('[data-close]')) {
-    const o = T.get(sel); if (!o || !map) return;
+    const o=T.get(sel);if(!o)return;
+    if(mapMode!=='3d'){follow=true;lite.setView(pos(o,performance.now()),14);renderDetail();return;}
+    if(!map)return;
     follow = true; renderDetail();
     const b = o.b != null ? o.b : map.getBearing();
     map.flyTo({center: pos(o, performance.now()), zoom: 18.6, pitch: 72, bearing: b - 35, duration: 3500, curve: 1.5, essential: true,
@@ -1535,12 +1671,12 @@ $('#detail').addEventListener('click', e => {
   }
   if (e.target.closest('[data-follow]')) {
     follow = !follow;
-    if (follow && map) { const o = T.get(sel); if (o) map.easeTo({center: pos(o, performance.now()), zoom: Math.max(map.getZoom(), 16), pitch: Math.max(map.getPitch(), 60), duration: 2500}); }
+    if(follow){const o=T.get(sel);if(o&&mapMode!=='3d')lite.setView(pos(o,performance.now()),Math.max(lite.zoom,10));else if(o&&map)map.easeTo({center:pos(o,performance.now()),zoom:Math.max(map.getZoom(),16),pitch:Math.max(map.getPitch(),60),duration:2500});}
     return renderDetail();
   }
   if (e.target.closest('[data-watch]')) toggleWatch();
 });
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (rp.on && !$('#drop').hidden) closeDrop(); else if (boardCode) closeBoard(); else if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if(!$('#controlPanel').hidden)return controlClose(); if (rp.on && !$('#drop').hidden) closeDrop(); else if (boardCode) closeBoard(); else if (cab.on) stopCab(); else if (cine.on) stopCine(); else if (!$('#drop').hidden) closeDrop(); else if (sel) closeDetail(); });
 $('#cineX').addEventListener('click', stopCine);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
@@ -1549,17 +1685,16 @@ if (window.i18n) {
   i18n.start();
   $('#lang').addEventListener('change', e => {
     i18n.set(e.target.value);
-    if (data) { renderStats(); renderLists(); renderAlerts(); renderMineChip(); if (sel) renderDetail(); if (cab.on) renderDash(); }
+    if (data) { renderStats(); renderLists(); renderAlerts(); renderMineChip(); if (sel) renderDetail(); if (cab.on) renderDash();if(!$('#controlPanel').hidden)renderControl(); }
     if (boardCode && $('#brows')) { $('#brows').innerHTML = ''; renderBoard(); }
     if (!$('#drop').hidden && $('#drop').dataset.v === 'stats') renderStatsView();
   });
 } else $('#lang').hidden = true;
 load();
 loadStations();
-try { initMap(); } catch (e) {
-  map = null;
-  $('#map').innerHTML = '<div id="mapFail">Tu navegador no puede dibujar el mapa en 3D (necesita WebGL activado).<br>Prueba con Chrome, Edge, Firefox o Safari actualizados. Los datos de los trenes siguen disponibles en Retrasos y en el buscador.</div>';
-}
+try{initMap();}catch(e){fallbackMap();}
+setTimeout(()=>{if(!ready&&!mapFailed)fallbackMap();},13000);
+requestAnimationFrame(frame);
 setInterval(() => { if (!document.hidden) load(); }, POLL);
 setInterval(tick, 1000);
 }

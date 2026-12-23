@@ -87,27 +87,21 @@ function merge(list) {
   return m;
 }
 
-export function buildModels() {
-  const M = {};
-  // Alta velocidad / larga distancia: coche de 25 m, morro largo
-  const ld = {L: 25, W: 2.95, floor: .9, H: 4.0, r: .75, noseLen: 10, bands: [[2.3, 3.05]], stripe: [1.7, 2.0]};
-  M.l = {
-    mid: merge([carGeometry({...ld, nose: false}), ...bogies(25)]),
-    head: merge([carGeometry({...ld, nose: true}), ...bogies(25)]),
-    stripe: [1.7, 2.0], W: ld.W, L: 25, lights: 2.0, bands: ld.bands,
-  };
-  // Cercanías de dos pisos: coche de 20 m, más alto, morro corto
-  const cc = {L: 20, W: 2.95, floor: .7, H: 4.3, r: .6, noseLen: 3.2, bands: [[1.35, 1.95], [2.75, 3.35]], stripe: [2.15, 2.5]};
-  M.c = {
-    mid: merge([carGeometry({...cc, nose: false}), ...bogies(20)]),
-    head: merge([carGeometry({...cc, nose: true}), ...bogies(20)]),
-    stripe: [2.15, 2.5], W: cc.W, L: 20, lights: 1.6, bands: cc.bands,
-  };
-  return M;
+const FALLBACK={
+ l:{n:5,len:22,W:2.9,H:3.95,nose:3.5,windows:[[2.2,3]],color:'#7a91ad',electric:false},
+ c:{n:4,len:20,W:2.95,H:4.18,nose:2.1,windows:[[2.1,3]],color:'#d83742',electric:true}
+};
+export function buildModels(specs=globalThis.VgModels?.M||FALLBACK) {
+ const M={};
+ for(const [key,m] of Object.entries(specs)){
+  const dims={L:m.len,W:m.W,floor:key==='alvia'?.65:.82,H:m.H,r:key==='c'?.42:.65,noseLen:m.nose,bands:m.windows,stripe:[1.55,1.83]};
+  M[key]={mid:merge([carGeometry({...dims,nose:false}),...bogies(m.len)]),head:merge([carGeometry({...dims,nose:true}),...bogies(m.len)]),stripe:dims.stripe,W:dims.W,L:dims.L,lights:key==='c'?1.55:1.75,bands:dims.bands,nose:m.nose,color:m.color,electric:m.electric,H:m.H,n:m.n};
+ }
+ return M;
 }
 
 export function init(map, api) {
-  const models = buildModels();
+  const models = buildModels(api.CAR);
   const bodyMat = new THREE.MeshStandardMaterial({vertexColors: true, metalness: .12, roughness: .42});
   const stripeMats = {};
   const stripeMat = c => stripeMats[c] || (stripeMats[c] = new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .35, metalness: .2, roughness: .4}));
@@ -125,17 +119,17 @@ export function init(map, api) {
   const beamMat = new THREE.MeshBasicMaterial({map: beamTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, side: THREE.DoubleSide});
   const beamGeo = new THREE.PlaneGeometry(60, 9); beamGeo.rotateX(-Math.PI / 2); beamGeo.translate(30, .08, 0);
   const winGeo = {};
-  for (const k of ['l', 'c']) {
-    const m = models[k], cut = k === 'l' ? 10.5 : 3.6;
+  for (const k of Object.keys(models)) {
+    const m = models[k], cut=m.nose+.3;
     winGeo[k] = m.bands.map(([a, b]) => { const g = new THREE.BoxGeometry(m.L * .9, (b - a) * .7, m.W + .03); g.translate(m.L / 2, (a + b) / 2, 0); return g; });
     winGeo[k + 'h'] = m.bands.map(([a, b]) => { const g = new THREE.BoxGeometry(m.L - cut, (b - a) * .7, m.W + .03); g.translate((m.L - cut) / 2 + .3, (a + b) / 2, 0); return g; });
   }
   const stripeGeo = {};
-  for (const k of ['l', 'c']) {
+  for (const k of Object.keys(models)) {
     const m = models[k], g = new THREE.BoxGeometry(m.L * .995, m.stripe[1] - m.stripe[0], m.W + .05);
     g.translate(m.L / 2, (m.stripe[0] + m.stripe[1]) / 2, 0); stripeGeo[k] = g;
-    const gh = new THREE.BoxGeometry(m.L - (k === 'l' ? 8.5 : 2.8), m.stripe[1] - m.stripe[0], m.W + .05);
-    gh.translate((m.L - (k === 'l' ? 8.5 : 2.8)) / 2, (m.stripe[0] + m.stripe[1]) / 2, 0); stripeGeo[k + 'h'] = gh;
+    const gh = new THREE.BoxGeometry(m.L - Math.max(.6,m.nose-1), m.stripe[1] - m.stripe[0], m.W + .05);
+    gh.translate((m.L - Math.max(.6,m.nose-1)) / 2, (m.stripe[0] + m.stripe[1]) / 2, 0); stripeGeo[k + 'h'] = gh;
   }
 
   const scene = new THREE.Scene(), camera = new THREE.Camera();
@@ -144,15 +138,29 @@ export function init(map, api) {
   const trains = new Map(); // id -> {group, cars:[{group, body, stripe}], k}
 
   function makeTrain(o) {
-    const k = o.d.k, m = models[k], n = api.CAR[k].n, group = new THREE.Group(), cars = [];
+    const k=api.modelKey(o.d), m=models[k], n=api.CAR[k].n, group = new THREE.Group(), cars = [];
     for (let i = 0; i < n; i++) {
-      const g = new THREE.Group(), first = i === 0, last = i === n - 1, nose = first || (k === 'l' && last);
+      const g = new THREE.Group(), first = i === 0, last = i === n - 1, nose = first || last;
       const body = new THREE.Mesh(nose ? m.head : m.mid, bodyMat);
-      const stripe = new THREE.Mesh(nose ? stripeGeo[k + 'h'] : stripeGeo[k], stripeMat('#22b4e6'));
+      const stripe = new THREE.Mesh(nose ? stripeGeo[k + 'h'] : stripeGeo[k], stripeMat(m.color));
       g.add(body, stripe);
+      // Distinct silhouettes and details by family; composition is representative, not a counted consist.
+      const doorMaterial=new THREE.MeshStandardMaterial({color:k==='c'?'#d83742':'#bdc9d6',metalness:.1,roughness:.5});
+      for(const z of [-m.W/2-.022,m.W/2+.022])for(const x of (k==='c'?[m.L*.26,m.L*.65]:[m.L*.12])){
+        const door=new THREE.Mesh(new THREE.BoxGeometry(k==='c'?1.6:.83,2.03,.04),doorMaterial);door.position.set(x,1.87,z);g.add(door);
+        const dg=new THREE.Mesh(new THREE.BoxGeometry(.52,.62,.045),winMat);dg.position.set(x,2.49,z+.015*Math.sign(z));g.add(dg);
+      }
+      if(!first&&!last&&(i===1||i===n-2)){
+        const roofMat=new THREE.MeshStandardMaterial({color:'#3b4c60',metalness:.3,roughness:.45});
+        if(m.electric){
+          const base=new THREE.Mesh(new THREE.BoxGeometry(1.7,.16,1.2),roofMat);base.position.set(m.L*.52,m.H+.08,0);g.add(base);
+          const frame=new THREE.Mesh(new THREE.BoxGeometry(1.25,.1,.1),roofMat);frame.position.set(m.L*.52,m.H+.55,0);frame.rotation.z=.48;
+          const frame2=frame.clone();frame2.rotation.z=-.48;g.add(frame,frame2);
+        }else{const vent=new THREE.Mesh(new THREE.BoxGeometry(3,.22,1.5),roofMat);vent.position.set(m.L*.55,m.H+.1,0);g.add(vent);}
+      }
       for (const wg of winGeo[nose ? k + 'h' : k]) g.add(new THREE.Mesh(wg, winMat));
       // faros (blancos) en la cabeza y pilotos (rojos) en la cola
-      const lx = k === 'l' ? m.L - 2.3 : m.L + .02, ly = k === 'l' ? 1.55 : m.lights, lz = k === 'l' ? .8 : 1.05;
+      const lx=m.L-Math.min(1.8,m.nose*.17),ly=m.lights,lz=k==='ave'?.7:1.0;
       if (first) {
         for (const s of [-1, 1]) {
           const h = new THREE.Mesh(lightGeo, headMat); h.position.set(lx, ly, s * lz); g.add(h);
@@ -160,9 +168,9 @@ export function init(map, api) {
         }
         const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(m.L, 0, 0); g.add(beam);
       }
-      if (last && !first) for (const s of [-1, 1]) { const h = new THREE.Mesh(lightGeo, tailMat); h.position.set(k === 'l' ? lx : -.02, ly, s * lz); g.add(h); }
+      if (last && !first) for (const s of [-1, 1]) { const h = new THREE.Mesh(lightGeo, tailMat); h.position.set(lx,ly,s*lz); g.add(h); }
       // el último coche de alta velocidad lleva el morro mirando hacia atrás
-      g.userData.flip = k === 'l' && last && !first;
+      g.userData.flip = last && !first;
       cars.push({g, body, stripe}); group.add(g);
     }
     scene.add(group);
@@ -188,7 +196,7 @@ export function init(map, api) {
         if (!b.contains(head) && Math.abs(head[0] - c.lng) > .03) continue;
         seen.add(o.d.id);
         let t = trains.get(o.d.id);
-        if (!t || t.k !== o.d.k) { if (t) scene.remove(t.group); t = makeTrain(o); trains.set(o.d.id, t); }
+        if (!t || t.k !== api.modelKey(o.d)) { if (t) scene.remove(t.group); t = makeTrain(o); trains.set(o.d.id, t); }
         t.group.visible = true;
         const P = api.carPoses(o, head, mpp), m = models[t.k], color = api.col(o.d);
         P.cars.forEach(([A, B], i) => {
@@ -200,7 +208,7 @@ export function init(map, api) {
           car.g.position.set(flip ? ax : bx, 0, -(flip ? an : bn));
           car.g.rotation.set(0, flip ? ang + Math.PI : ang, 0);
           car.g.scale.set(len / m.L, P.Sw, P.Sw);
-          car.stripe.material = stripeMat(color);
+          car.stripe.material = stripeMat(m.color); // status remains in the map marker, selected route and information card
         });
       }
       for (const [id, t] of trains) if (!seen.has(id)) { t.group.visible = false; if (!api.T.has(id)) { scene.remove(t.group); trains.delete(id); } }
