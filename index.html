@@ -464,6 +464,7 @@ function ingest(j) {
   for (const id of T.keys()) if (!ids.has(id)) T.delete(id);
   if (sel && !T.has(sel)) closeDetail();
   checkWatch(); checkMine();
+  if (wantTrain && !ingest.opened && T.has(wantTrain) && entered) { ingest.opened = true; select(wantTrain); }
   renderStats(); renderLists(); renderAlerts(); renderBoard(); renderMineChip();
   if (!$('#drop').hidden && $('#drop').dataset.v === 'stats') renderStatsView();
   if (sel) renderDetail();
@@ -560,6 +561,7 @@ function renderDetail() {
     <div class="acts">
       <button class="btn pri" data-close>Ver de cerca</button>
       <button class="btn" data-cab>Vista de cabina</button>
+      <button class="btn" data-share>Compartir este tren</button>
       <button class="btn" data-follow aria-pressed="${follow}">${follow ? 'Siguiendo en el mapa' : 'Seguir en el mapa'}</button>
       <button class="btn" data-watch aria-pressed="${watching}">${watching ? 'Es mi tren · te avisaré si se retrasa' : 'Es mi tren: avísame si se retrasa'}</button>
     </div>`;
@@ -854,6 +856,65 @@ function toggleSound(getSpeed) {
 }
 $('#cabSnd').addEventListener('click', () => toggleSound(() => T.get(cab.id)?.v));
 $('#cineSnd').addEventListener('click', () => { toggleSound(() => T.get(cine.id)?.v); sound.chime(); });
+
+// ---------- Compartir un tren (tarjeta-imagen) ----------
+let logoImg = null;
+function loadLogo() { return logoImg || (logoImg = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/assets/logo-dark.png'; })); }
+async function shareCard(o) {
+  const t = o.d, W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), c = col(t);
+  try { await document.fonts.load('700 72px "Space Grotesk"'); await document.fonts.load('500 30px Inter'); } catch {}
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#07090f'); bg.addColorStop(1, '#0e1a2c'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  // recorrido reciente del tren a la derecha
+  const cur = pos(o, performance.now()), pts = [...behind(o, cur), cur];
+  if (pts.length > 1) {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sc = Math.min(330 / Math.max(1e-6, (x1 - x0) * Math.cos(y0 * Math.PI / 180)), 330 / Math.max(1e-6, y1 - y0));
+    const P = p => [985 + ((p[0] - (x0 + x1) / 2) * Math.cos(y0 * Math.PI / 180)) * sc, 330 - (p[1] - (y0 + y1) / 2) * sc];
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, a] of [[22, .12], [10, .3], [4, 1]]) { g.strokeStyle = c; g.globalAlpha = a; g.lineWidth = w; g.beginPath(); pts.forEach((p, i) => { const q = P(p); i ? g.lineTo(...q) : g.moveTo(...q); }); g.stroke(); }
+    g.globalAlpha = 1; const h = P(pts[pts.length - 1]); g.fillStyle = '#fff'; g.beginPath(); g.arc(h[0], h[1], 11, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(h[0], h[1], 7, 0, 7); g.fill();
+  }
+  const logo = await loadLogo(); if (logo) g.drawImage(logo, 64, 52, 82 * logo.width / logo.height, 82);
+  g.fillStyle = '#8d95a9'; g.font = '600 24px Inter, sans-serif'; g.fillText(t.k === 'c' ? 'CERCANÍAS ' + nuc(t).toUpperCase() : 'LARGA Y MEDIA DISTANCIA', 66, 196);
+  g.fillStyle = '#ffffff'; g.font = '700 76px "Space Grotesk", sans-serif'; g.fillText(title(t), 62, 270);
+  g.fillStyle = '#d7dce6'; g.font = '500 30px Inter, sans-serif';
+  const route = t.k === 'l' ? where(t) : (st(t.stop) ? 'Hacia ' + st(t.stop) : 'Cercanías ' + nuc(t));
+  g.fillText(route.length > 44 ? route.slice(0, 43) + '…' : route, 66, 322);
+  const m = [['RETRASO', t.delay == null ? 'Sin dato' : fmtD(t.delay), c], ['VELOCIDAD', o.v == null ? '—' : fmtV(o.v), '#8fdcf7']];
+  if (t.k === 'l' && t.next) m.push(['PRÓXIMA PARADA', st(t.next) || '', '#ffffff']);
+  let mx = 66;
+  for (const [k, v, cc] of m) {
+    g.font = '700 44px "Space Grotesk", sans-serif';
+    let txt = v; while (txt.length > 3 && mx + g.measureText(txt).width > 760) txt = txt.slice(0, -2).trimEnd() + '…';
+    if (mx > 700) break;
+    g.fillStyle = '#8d95a9'; g.font = '600 20px Inter, sans-serif'; g.fillText(k, mx, 420);
+    g.fillStyle = cc; g.font = '700 44px "Space Grotesk", sans-serif'; g.fillText(txt, mx, 472);
+    mx += Math.max(200, g.measureText(txt).width + 64);
+  }
+  g.fillStyle = '#22b4e6'; g.fillRect(0, H - 8, W, 8);
+  g.fillStyle = '#8d95a9'; g.font = '500 22px Inter, sans-serif';
+  g.fillText('vagonia.vercel.app · datos abiertos de Renfe · ' + new Date().toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}), 66, H - 40);
+  return new Promise(r => cv.toBlob(r, 'image/png'));
+}
+async function shareTrain(id) {
+  const o = T.get(id); if (!o) return;
+  toast('Preparando la tarjeta…');
+  const blob = await shareCard(o); if (!blob) return toast('No se ha podido crear la imagen.');
+  const url = location.origin + '/?tren=' + encodeURIComponent(id);
+  const file = new File([blob], 'vagonia-' + o.d.num + '.png', {type: 'image/png'});
+  const text = `${title(o.d)} · ${o.d.k === 'l' ? where(o.d) : 'Cercanías ' + nuc(o.d)} · ${o.d.delay == null ? 'en directo' : fmtD(o.d.delay)}`;
+  try {
+    if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file], title: 'Vagonia', text: text + ' ' + url}); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  try { await navigator.clipboard.writeText(url); toast('Imagen descargada y enlace copiado.'); } catch { toast('Imagen descargada.'); }
+}
+// Enlace directo a un tren: /?tren=c20123
+const wantTrain = new URLSearchParams(location.search).get('tren');
 
 // ---------- Mi tren ----------
 function saveWatch() { try { watch ? localStorage.setItem('vagonia.watch', JSON.stringify(watch)) : localStorage.removeItem('vagonia.watch'); } catch {} }
@@ -1239,7 +1300,8 @@ function enter() {
   entered = true;
   if (fsOK) goFull();
   $('#intro').classList.add('hide'); document.body.classList.remove('intro');
-  if (map && ready) flyIn();
+  if (map && ready && !(wantTrain && T.has(wantTrain))) flyIn();
+  if (wantTrain && T.has(wantTrain)) { ingest.opened = true; setTimeout(() => select(wantTrain), 600); }
 }
 $('#enter').addEventListener('click', enter);
 addEventListener('keydown', e => { if (!entered && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); enter(); } });
@@ -1359,6 +1421,7 @@ document.addEventListener('click', e => {
 $('#detail').addEventListener('click', e => {
   if (e.target.closest('.x')) return closeDetail();
   if (e.target.closest('[data-cab]')) return startCab(sel);
+  if (e.target.closest('[data-share]')) return shareTrain(sel);
   if (e.target.closest('[data-close]')) {
     const o = T.get(sel); if (!o || !map) return;
     follow = true; renderDetail();
