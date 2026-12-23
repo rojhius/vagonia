@@ -36,8 +36,8 @@
       const id=[bg,z,x,y].join('/');
       if(this.tiles.has(id))return this.tiles.get(id);
       if(this.tiles.size>=160){for(const [key,val] of this.tiles){if(val.complete){this.tiles.delete(key);break;}}if(this.tiles.size>=200)return null;}
-      const image=new Image();image.failed=false;image.onerror=()=>image.failed=true;
-      image.src=bg==='sat'?'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/'+z+'/'+y+'/'+x+'.jpg':'https://basemaps.cartocdn.com/dark_all/'+z+'/'+x+'/'+y+'.png';
+      const image=new Image();image.referrerPolicy='strict-origin-when-cross-origin';image.failed=false;image.onerror=()=>image.failed=true;
+      image.src=bg==='sat'?'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/'+z+'/'+y+'/'+x+'.jpg':'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';
       this.tiles.set(id,image);return image;
     }
     draw(markers,route) {
@@ -50,7 +50,7 @@
       let loaded=0,total=0;
       for(let y=Math.max(0,Math.floor(top));y<Math.min(n,Math.ceil(top+h/tile));y++)for(let x=Math.max(0,Math.floor(left));x<Math.min(n,Math.ceil(left+w/tile));x++){
         if(total++>110)continue;const img=this.img(z,x,y,this.mode==='sat'?'sat':'dark'),X=(x-left)*tile,Y=(y-top)*tile;
-        if(img?.complete&&!img.failed&&img.naturalWidth){g.drawImage(img,X,Y,Math.ceil(tile+.2),Math.ceil(tile+.2));loaded++;}
+        if(img?.complete&&!img.failed&&img.naturalWidth){g.save();if(this.mode!=='sat'&&'filter' in g)g.filter='invert(1) hue-rotate(180deg) saturate(.62) brightness(.77)';g.drawImage(img,X,Y,Math.ceil(tile+.2),Math.ceil(tile+.2));g.restore();loaded++;}
       }
       this.el.querySelector('.tile-note').hidden=loaded>0;
       if(loaded===0 || this.mode==='sat') {
