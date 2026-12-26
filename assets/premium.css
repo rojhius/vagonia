@@ -57,3 +57,11 @@ body.map-lite #key{bottom:42px}
 .vgc-history h3{display:inline}
 .vgc-chart-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 @media(max-width:900px){#controlPanel{inset:calc(var(--topH,120px) + 8px) 6px 6px;padding:15px;border-radius:17px}.vgc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.vgc-kpis>div:last-child{grid-column:span 2}.vgc-grid{grid-template-columns:1fr}.vgc-box{padding:12px}.vgc-kpis>div{padding:12px}.vgc-kpis small{font-size:11px}.vgc-data{font-size:12px}}
+
+/* Desktop rail KPIs: allow labels to wrap inside their own cells. */
+@media (min-width:901px) and (min-height:561px){
+ #panel>.stats{min-width:0;gap:4px;justify-content:space-between}
+ #panel>.stats>.stat{flex:1 1 0;min-width:0;padding:2px 7px}
+ #panel>.stats>.stat>small{white-space:normal;line-height:1.2;overflow-wrap:normal}
+ #panel>.stats>.stat>.num{font-size:clamp(18px,1.55vw,24px)}
+}
